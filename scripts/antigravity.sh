@@ -11,7 +11,7 @@ key=antigravity
 name=Antigravity CLI preferences
 category=ai
 tags=cli
-ops=plan,configure
+ops=plan,configure,sandbox-plan,enable-sandbox,disable-sandbox
 desc=Auto mode and quieter output for an existing agy installation
 META
 }
@@ -138,10 +138,104 @@ do_configure() (
   fi
 )
 
+_agy_sandbox_candidate() {
+  local binary
+  [[ "$EUID" != 0 && -z "${SUDO_USER:-}" ]] || { log_err 'Run as the target user, without sudo.'; return 1; }
+  if ! have_cmd agy || ! have_cmd apparmor_parser || ! have_cmd jq; then
+    log_err 'agy, apparmor_parser and jq must already be installed.'; return 1
+  fi
+  binary="$(realpath -- "$(command -v agy)")"
+  [[ -f "$binary" && -x "$binary" ]] || return 1
+  # Keep the attachment literal; never interpolate AppArmor patterns or quotes.
+  if [[ "$binary" == *[\"\\\*\?\[\]\{\}]* || "$binary" == *$'\n'* || "$binary" == *$'\r'* ]]; then
+    log_err 'The executable path cannot be safely used as a literal AppArmor attachment.'; return 1
+  fi
+  _agy_binary="$binary"
+  _agy_sandbox_target=/etc/apparmor.d/ubuntu-setup-agy
+  _agy_safe_path "$_agy_sandbox_target" || return 1
+  jq -nr --rawfile template "$_agy_root/configs/antigravity/apparmor.profile.in" \
+    --arg binary "$binary" '$template | split("@AGY_BINARY@") | join($binary)' >"$1"
+  apparmor_parser --skip-kernel-load --skip-read-cache --skip-cache "$1"
+  if [[ -e "$_agy_sandbox_target" ]] && ! cmp -s -- "$1" "$_agy_sandbox_target"; then
+    log_err 'An existing AppArmor profile differs from this template; it was not overwritten.'; return 1
+  fi
+}
+
+do_sandbox_plan() (
+  umask 077
+  local tmp
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "${tmp:?}"' EXIT
+  _agy_sandbox_candidate "$tmp/profile" || return $?
+  printf 'Target: %s\nBinary: %s\n' "$_agy_sandbox_target" "$_agy_binary"
+  cat "$tmp/profile"
+  printf '\nOnly this executable path and descendants gain userns access; replacing the executable retains the grant.\n'
+  printf 'The global sysctl restriction and user settings are unchanged. Existing agy processes must restart.\n'
+  printf 'Apply after authorization: swkit antigravity enable-sandbox\nRestore: swkit antigravity disable-sandbox\n'
+)
+
+_agy_sandbox_change() (
+  umask 077
+  local action="$1" open_report=1 tmp runs run result
+  shift
+  if [[ "${1:-}" == --no-open ]]; then open_report=0; shift; fi
+  [[ $# == 0 ]] || { log_err 'Only --no-open is supported.'; return 2; }
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "${tmp:?}"' EXIT
+  _agy_sandbox_candidate "$tmp/profile" || return $?
+  runs="$HOME/.gemini/antigravity-cli/ubuntu-setup-runs"
+  _agy_safe_path "$runs" || return 1
+  if [[ -e "$runs" ]]; then
+    [[ -d "$runs" && -O "$runs" && "$(stat -c %a "$runs")" == 700 ]] || return 1
+  else
+    mkdir -p -- "$runs"
+  fi
+  run="$(mktemp -d "$runs/sandbox-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"
+  cp -- "$tmp/profile" "$run/profile"
+  if [[ "$action" == enable ]]; then
+    if [[ ! -e "$_agy_sandbox_target" ]]; then
+      sudo_run install -o root -g root -m 0644 -- "$tmp/profile" "$_agy_sandbox_target" || return $?
+    fi
+    sudo_run apparmor_parser -r "$_agy_sandbox_target" || return $?
+    result='agy 专用命名空间规则已加载；等待普通终端环境中的新会话验收'
+  elif [[ -e "$_agy_sandbox_target" ]]; then
+    sudo_run apparmor_parser -R "$_agy_sandbox_target" || return $?
+    sudo_run rm -- "$_agy_sandbox_target" || return $?
+    result='已卸载并移除匹配模板的 agy 专用规则；现有 agy 会话需重开'
+  else
+    result='专用规则不存在，无需移除'
+  fi
+  jq -n --arg time "$(date -Iseconds)" --arg action "$action" --arg result "$result" \
+    --arg binary "$_agy_binary" --arg target "$_agy_sandbox_target" \
+    '{time:$time,action:$action,result:$result,binary:$binary,target:$target,
+      sysctl_changed:false,user_settings_changed:false,runtime_verified:false,
+      restore_command:"swkit antigravity disable-sandbox"}' >"$run/report.json"
+  jq -nr --slurpfile r "$run/report.json" '$r[0] as $r |
+    "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><title>agy 沙箱配置报告</title>" +
+    "<style>body{max-width:960px;margin:32px auto;padding:0 20px;font:16px/1.7 system-ui}code{overflow-wrap:anywhere}</style>" +
+    "<h1>agy 沙箱配置报告</h1><p>\($r.time|@html)</p><h2>结论与重点问题</h2><p>\($r.result|@html)</p>" +
+    "<h2>用户待办与 Agent 后续建议</h2><p>用户重开 agy。Agent 从普通终端环境核对进程标签、Auto 和启动日志，再验证未列入旧白名单的无害命令；验收时临时排除 always-proceed。</p>" +
+    "<h2>完整结果总表</h2><p>操作：\($r.action|@html)<br>目标：<code>\($r.target|@html)</code><br>二进制：<code>\($r.binary|@html)</code></p>" +
+    "<h2>检查范围与电脑信息</h2><p>仅当前二进制的 AppArmor 命名空间授权；未修改全局 sysctl 或用户配置。语法通过不代表运行验收完成。</p>" +
+    "<h2>前后变化</h2><p>新增规则只允许指定路径及其后代使用命名空间，不添加文件系统隔离；未来同路径替换程序保留授权。已有不同规则会阻止覆盖和移除。</p>" +
+    "<p>恢复：<code>\($r.restore_command|@html)</code>，仅处理仍匹配模板的专用文件；恢复后重开 agy。</p>" +
+    "<h2>依据附录</h2><p><a href=\"https://documentation.ubuntu.com/release-notes/24.04/\">Ubuntu 官方发行说明</a> · <a href=\"report.json\">JSON</a> · <a href=\"profile\">本次规则</a></p></html>"
+  ' >"$run/report.html"
+  printf '%s\nHTML: %s/report.html\nJSON: %s/report.json\n' "$result" "$run" "$run"
+  if (( open_report )) && have_cmd xdg-open; then
+    xdg-open "$run/report.html" >/dev/null 2>&1 || log_warn 'Browser open request failed; the saved report remains available.'
+  fi
+)
+
+do_enable_sandbox() { _agy_sandbox_change enable "$@"; }
+do_disable_sandbox() { _agy_sandbox_change disable "$@"; }
+
 usage() {
   cat <<'USAGE'
 Usage: swkit antigravity <plan|configure|status|meta|help|ui>
        plan/configure [--settings-file /absolute/settings.json] [--no-open]
+       sandbox-plan
+       enable-sandbox/disable-sandbox [--no-open]
 
 Configure an existing agy installation; never installs dependencies or signs in.
 Default target: ~/.gemini/antigravity-cli/settings.json. plan is read-only.
@@ -152,6 +246,9 @@ Existing model, account, permissions, MCP and plugin settings are preserved.
 Backups and HTML/JSON reports are private, under the settings directory's
 ubuntu-setup-runs/. --settings-file supports isolated rehearsal; it does not
 change the settings path loaded by agy. Compare current files before restoring.
+Sandbox actions use sudo only to install/load or unload/remove the exact dedicated
+AppArmor profile. Authorize this system-policy change separately. No global sysctl
+or user settings change; differing existing profiles are never overwritten.
 USAGE
 }
 

@@ -29,6 +29,24 @@
 
 Auto 要求个人账号与可用的系统沙箱。Linux 需要允许相应命名空间；Codex 自身沙箱可能拦截 `unshare`，应区分执行工具的限制与实际主机状态。不通过修改内核或 AppArmor 全局策略来让检查通过。
 
+验收还必须核对**启动环境的 AppArmor 标签**。2026-11-26 的后续排查发现，Codex 启动的进程继承 `chatgpt (unconfined)`，而用户普通终端中的 agy 为 `unconfined`。前者的小任务通过，不能证明后者支持 Auto。用户会话日志明确记录了 `Terminal sandbox unavailable: AppArmor restricts unprivileged user namespaces`，随后 `auto mode is unavailable because the terminal sandbox is unavailable, falling back to default`。遇到这些记录时，应判定该会话的 Auto 未生效，不能仅凭配置值或其他环境中的 `unshare` 成功判定通过。
+
+Ubuntu 24.04 的[官方发行说明](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)提供了按应用授予 `userns` 的方法。模板见 [`configs/antigravity/apparmor.profile.in`](../configs/antigravity/apparmor.profile.in)。`sandbox-plan` 根据已核对的绝对二进制路径生成候选，并通过 `apparmor_parser --skip-kernel-load --skip-read-cache --skip-cache` 检查；不会加载策略。它涉及 `/etc/apparmor.d/` 的系统策略，须单独明确授权，普通 `configure` 不会启用。`flags=(unconfined)` 保留程序原有文件访问范围，并允许该程序及后代使用命名空间；同路径的未来替换程序会继承该授权，不能把它描述为严格文件系统隔离。
+
+```bash
+./swkit antigravity sandbox-plan
+# 单独授权系统策略变更后执行；仅安装和加载专用规则时逐命令 sudo。
+./swkit antigravity enable-sandbox
+# 恢复时只卸载、删除仍匹配模板的专用规则，不处理其他 AppArmor 文件。
+./swkit antigravity disable-sandbox
+```
+
+两个变更动作会生成私有 HTML/JSON 报告和规则快照，支持测试使用 `--no-open`。目标文件已有不同内容或是软链时拒绝覆盖和移除。仅重载该规则，不重启 AppArmor 服务；不修改全局 sysctl 或 agy 用户设置。
+
+给该二进制加载专用规则后，应从普通终端重开 agy，确认实际标签、日志不再回退，再通过会话级设置临时排除 `always-proceed`，验证一个原白名单之外的无害命令。已有进程不会仅因加载规则而自动切换标签。针对旧会话的提示，也应读取其启动日志中的 `toolPermission=`；不能用之后改写的全局设置倒推旧会话的实际策略。
+
+同日修复实测环境：Ubuntu 24.04.5 LTS、x86_64、`6.17.0-1033-oem`、agy `1.5.18`。使用 `aa-exec -i -p unconfined -- agy` 先进入普通终端的安全上下文，再由二进制路径匹配新规则；进程标签为 `ubuntu-setup-agy (unconfined)`，界面显示 Auto，启动日志没有沙箱不可用或回退记录。临时使用 `proceed-in-sandbox` 完成一次编辑和旧白名单之外的 Python 断言，输出 `AGY_AUTO_APPARMOR_OK`、退出码 `0`，没有人工工具确认；用户、挂载和进程命名空间均不同于宿主。全局 `kernel.apparmor_restrict_unprivileged_userns=1` 保持不变，系统修复前后的用户配置摘要相同。此结果不代表旧进程热更新、所有实际项目、联网或高风险操作均已验证；恢复命令未在本机卸载实测。
+
 配置前先在当前版本中检查候选值，可用 `agy --settings /absolute/recommended.json` 临时覆盖，确认 `/config` 与状态栏显示 `auto`。该参数仅影响本次会话，不用于写入持久配置。正式配置后重新运行不带覆盖参数的 `agy`，在隔离目录内检查读文件、一次小编辑和一个测试命令，确认实际执行及授权表现。
 
 脚本只检查 JSON、文件属性和 CLI 版本；不自动调用模型。配置成功不能替代原生加载、沙箱、自动审批、MCP 连通性和任务质量验证。CLI 在启动或保存时可能移除显式写出的默认值。脚本将缺省的 `agentMode` 视为“支持条件满足时使用 Auto”，避免反复补写 CLI 自动移除的默认值；它不证明 Auto 已在当前环境生效，仍须检查 `/config` 的实际值。

@@ -1,0 +1,9 @@
+# Render @AGY_BINARY@ as the verified absolute executable path before loading.
+# This enables namespaces for that executable and its descendants. It does not
+# add filesystem confinement, and replacing the executable retains this grant.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ubuntu-setup-agy "@AGY_BINARY@" flags=(unconfined) {
+  userns,
+}
