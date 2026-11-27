@@ -7,6 +7,8 @@
 
 ## Bash 软件管理
 
+已安装的 Antigravity CLI 可用 `./swkit antigravity plan` 预览，再用 `./swkit antigravity configure` 合并 Auto 模式与精简显示设置；备份、验收和恢复见 [Antigravity CLI 配置](docs/antigravity-cli.md)。
+
 本机大模型另有 `swkit deepseek`：固定版本的下载、文件校验和独立服务准备，需显式指定大容量磁盘；当前版本、硬件要求和验收边界见 [DeepSeek 部署](docs/deepseek.md)。
 
 `swkit aider` 安装独立的 Aider 代码工具，并将本机 DeepSeek 注册为 Codex 可调用的 MCP 工作进程；配置、使用和验收边界见 [Aider 本机代码任务](docs/aider-deepseek.md)。
