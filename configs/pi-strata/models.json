@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "strata": {
+      "name": "Strata (local)",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "!python3 -c 'import json; from pathlib import Path; p=Path.home()/\".config/strata/profiles/app-1.json\"; s=Path(json.loads(p.read_text())[\"source_config\"]) if p.is_file() else None; c=json.loads(s.read_text()) if s is not None and s.is_file() else {}; print(c.get(\"api_key\") or \"strata\")'",
+      "models": [
+        {
+          "id": "huihui-swift-qwen3.8-flash-next-uncensored-iq3_xxs",
+          "name": "Huihui Swift 3.8 Flash (local)",
+          "reasoning": true,
+          "contextWindow": 262144,
+          "maxTokens": 16384
+        }
+      ]
+    }
+  }
+}

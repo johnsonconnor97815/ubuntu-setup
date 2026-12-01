@@ -1,0 +1,171 @@
+diff --git a/app/host/src/components/NativeModels.tsx b/app/host/src/components/NativeModels.tsx
+index 5971104..29311c3 100644
+--- a/app/host/src/components/NativeModels.tsx
++++ b/app/host/src/components/NativeModels.tsx
+@@ -33,6 +33,7 @@ import { useStore } from '../lib/store';
+ import { NativePresets } from './NativePresets';
+ import { NativeTune } from './NativeTune';
+ import { NativeTuneBadge } from './NativeTuneBadge';
++import { CustomNativeModel } from './CustomNativeModel';
+ import { commitWarning } from '../lib/commit-warning';
+ import { nativeCatalogModels, catalogVersionLabel, fetchesPictures, hasKvChoice, HY4_FAMILY, INKLING_FAMILY } from '../lib/native-catalog';
+ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine }: {
+@@ -297,7 +298,7 @@ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine
+   
+   <NativeDeleteDialog id={deleting} onClose={() => setDeleting(null)}/>
+   <Dialog open={manage} compact title={tr("Manage models")} onClose={() => setManage(false)} actions={<Btn onClick={() => setManage(false)}>{tr("Done")}</Btn>}><div className="native-manage">
+-   {tr(downloaded.some(m => !m.retired && (m.ready || m.diskGb)) ? <div className="native-manage-list" role="list">{tr(downloaded.filter(m => !m.retired && (m.ready || m.diskGb)).map(m => { const v = allSizes.find(x => x.id === m.model), loaded = native?.instances.some(i => i.model === m.model && i.status === 'ready'); return <div className="native-manage-row" role="listitem" key={m.model} data-selected={selectedSize?.id === m.model || undefined}>
++   {tr(downloaded.some(m => !m.retired && (m.ready || m.diskGb)) ? <div className="native-manage-list" role="list">{tr(downloaded.filter(m => !m.retired && (m.ready || m.diskGb)).map(m => { const v = allSizes.find(x => x.id === m.model), loaded = native?.instances.some(i => i.model === m.model && i.status === 'ready'); if (!v) return <CustomNativeModel key={m.model} model={m} onDelete={() => setDeleting(m.model)} onClose={() => setManage(false)}/>; return <div className="native-manage-row" role="listitem" key={m.model} data-selected={selectedSize?.id === m.model || undefined}>
+      <span className="native-manage-name"><strong>{tr(v ? `${catalogVersionLabel(v)}` : m.model_name ?? m.model)}</strong><small>{tr(v ? v.model : m.model)}{tr(m.diskGb ? ` · ${sizeGb(m.diskGb)}` : '')}</small></span>
+      <span className={loaded ? 'st-pill st-pill--accent' : 'st-pill'}>{tr(loaded ? 'Loaded' : 'Downloaded')}</span>
+      <span className="native-manage-actions"><Btn size="sm" disabled={!!active || !v} onClick={() => { if (v) setSize(v.id); setManage(false); }}>{tr(selectedSize?.id === m.model ? 'Selected' : 'Use version')}</Btn><Btn size="sm" variant="danger" disabled={!!active} onClick={() => setDeleting(m.model)}>{tr("Delete")}</Btn></span>
+diff --git a/app/host/src/components/CustomNativeModel.tsx b/app/host/src/components/CustomNativeModel.tsx
+new file mode 100644
+index 0000000..5fa6608
+--- /dev/null
++++ b/app/host/src/components/CustomNativeModel.tsx
+@@ -0,0 +1,64 @@
++import { useEffect, useState } from 'react';
++import { tr } from '../lib/i18n';
++import { nativeAction, useNative, type NativeState, type NativeJob } from '../lib/native';
++import { go, selectRemoteModel } from '../lib/store';
++import { sizeGb } from '../lib/format';
++import { Btn, ErrorNotice } from './ui';
++
++type InstalledModel = NonNullable<NativeState['installed']>['models'][number];
++
++/** An existing run config needs no catalog identity or installer to load it. */
++export function CustomNativeModel({ model, onDelete, onClose }: {
++    model: InstalledModel;
++    onDelete: () => void;
++    onClose: () => void;
++}) {
++    const native = useNative();
++    const [pending, setPending] = useState(false), [error, setError] = useState('');
++    const [startedJob, setStartedJob] = useState('');
++    const instance = native?.instances.find(i => i.model === model.model && i.status !== 'error');
++    const loaded = instance?.status === 'ready';
++    const active = native?.jobs.some(j => j.state === 'running');
++    const job = native?.jobs.filter(j => j.kind === 'load' && j.model === model.model).at(-1);
++    const busy = pending || !!active || !!instance && instance.status !== 'ready';
++    useEffect(() => {
++        if (startedJob && job?.id === startedJob && job.state === 'done' && loaded) {
++            selectRemoteModel(null);
++            setStartedJob('');
++        }
++    }, [startedJob, job?.id, job?.state, loaded]);
++    async function perform(action: () => Promise<unknown>) {
++        setPending(true); setError('');
++        try { await action(); }
++        catch (e) { setError(e instanceof Error ? e.message : String(e)); }
++        finally { setPending(false); }
++    }
++    async function useVersion() {
++        await perform(async () => {
++            if (loaded && instance) {
++                await nativeAction(`instances/${instance.id}/default`);
++                selectRemoteModel(null);
++                onClose();
++                go('chat');
++            } else {
++                // No catalog defaults, preparation, download or resource profile:
++                // native-control validates and starts this exact saved configuration.
++                const result = await nativeAction<NativeJob>('operations', { kind: 'load', args: { model: model.model } });
++                setStartedJob(result.id);
++            }
++        });
++    }
++    return <div className="stack stack--sm">
++        <div className="native-manage-row" role="listitem">
++            <span className="native-manage-name"><strong>{model.model_name || model.model}</strong><small>{model.model}{model.diskGb ? ` · ${sizeGb(model.diskGb)}` : ''}</small></span>
++            <span className={loaded ? 'st-pill st-pill--accent' : 'st-pill'}>{tr(loaded ? 'Loaded' : instance ? 'Loading…' : 'Downloaded')}</span>
++            <span className="native-manage-actions">
++                <Btn size="sm" disabled={busy || !model.ready} onClick={() => void useVersion()}>{tr(loaded ? 'Use in chat' : 'Use version')}</Btn>
++                {loaded && instance ? <Btn size="sm" disabled={busy} onClick={() => void perform(() => nativeAction(`instances/${instance.id}/unload`))}>{tr('Unload')}</Btn> : null}
++                <Btn size="sm" variant="danger" disabled={busy} onClick={onDelete}>{tr('Delete')}</Btn>
++            </span>
++        </div>
++        {job?.state === 'running' ? <div role="status"><p className="small muted">{tr(job.summary)}</p><Btn size="sm" disabled={pending} onClick={() => void perform(() => nativeAction(`operations/${job.id}/cancel`))}>{tr('Cancel')}</Btn></div> : null}
++        {error || job?.state === 'error' ? <ErrorNotice message={error || job?.error || job?.summary || 'The model could not be loaded.'} detail={job?.details} /> : null}
++    </div>;
++}
+diff --git a/app/host/tests/custom-native-model.test.mjs b/app/host/tests/custom-native-model.test.mjs
+new file mode 100644
+index 0000000..b1d8dd0
+--- /dev/null
++++ b/app/host/tests/custom-native-model.test.mjs
+@@ -0,0 +1,74 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, resolve } from 'node:path';
++import { createRequire } from 'node:module';
++import { build } from 'esbuild';
++
++// Exercise the real component's buttons and event handlers without a browser,
++// disk changes, a model server, or a GPU. Only host state and effects are faked.
++const root = resolve(import.meta.dirname, '..');
++const dir = mkdtempSync(join(tmpdir(), 'strata-custom-native-'));
++test.after(() => rmSync(dir, { recursive: true, force: true }));
++await build({
++    entryPoints: [join(root, 'src/components/CustomNativeModel.tsx')],
++    outfile: join(dir, 'card.cjs'), bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic',
++    plugins: [{ name: 'host-effects', setup(b) {
++        b.onResolve({ filter: /^react$/ }, a => a.importer.endsWith('CustomNativeModel.tsx') ? { path: 'hooks', namespace: 'fixture' } : undefined);
++        b.onResolve({ filter: /(?:lib\/(?:native|store|i18n|format)|components\/ui)$/ }, a => ({ path: a.path.split('/').pop(), namespace: 'fixture' }));
++        b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'fixture' }));
++        b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ loader: 'js', contents: {
++            hooks: 'export const useState=x=>[x,()=>{}]; export const useEffect=()=>{};',
++            native: 'export const useNative=()=>globalThis.__native; export const nativeAction=async(...a)=>{globalThis.__calls.push(a);return {id:"load-job"};};',
++            store: 'export const go=x=>globalThis.__events.push(["go",x]);export const selectRemoteModel=x=>globalThis.__events.push(["remote",x]);',
++            i18n: 'export const tr=x=>x;', format: 'export const sizeGb=x=>x+" GB";',
++            ui: 'export const Btn="button", ErrorNotice="error-notice";',
++        }[a.path] }));
++    } }],
++});
++const { CustomNativeModel } = createRequire(import.meta.url)(join(dir, 'card.cjs'));
++const model = { model: 'huihui-swift-iq3_xxs', model_name: 'Huihui custom', config: 'strata-huihui-swift-iq3_xxs.json', ready: true, diskGb: 77.51 };
++const loaded = { id: 'native-instance', model: model.model, status: 'ready' };
++function render({ instances = [], jobs = [], ready = true } = {}) {
++    globalThis.__native = { instances, jobs }; globalThis.__calls = []; globalThis.__events = [];
++    return CustomNativeModel({ model: { ...model, ready }, onDelete() {}, onClose() { globalThis.__events.push(['close']); } });
++}
++function elements(node) {
++    if (!node || typeof node !== 'object') return [];
++    return [node, ...[node.props?.children].flat(Infinity).flatMap(elements)];
++}
++function button(tree, label) { return elements(tree).find(e => e.type === 'button' && e.props.children === label); }
++const flush = () => new Promise(resolve => setImmediate(resolve));
++
++test('a prepared custom config is enabled without a catalog entry and loads its exact id', async () => {
++    const tree = render(); const use = button(tree, 'Use version');
++    assert.equal(use.props.disabled, false); use.props.onClick(); await flush();
++    assert.deepEqual(globalThis.__calls, [['operations', { kind: 'load', args: { model: model.model } }]]);
++});
++test('missing model files and another active native operation disable loading', () => {
++    assert.equal(button(render({ ready: false }), 'Use version').props.disabled, true);
++    assert.equal(button(render({ jobs: [{ id: 'other', state: 'running' }] }), 'Use version').props.disabled, true);
++});
++test('loading does not offer a second start and exposes progress and cancellation', async () => {
++    const tree = render({ instances: [{ ...loaded, status: 'loading' }], jobs: [{ id: 'j', kind: 'load', model: model.model, state: 'running', summary: 'Loading saved config' }] });
++    assert.equal(button(tree, 'Use version').props.disabled, true);
++    assert.ok(elements(tree).some(e => e.props?.role === 'status'));
++    button(tree, 'Cancel').props.onClick(); await flush();
++    assert.deepEqual(globalThis.__calls, [['operations/j/cancel']]);
++});
++test('using the loaded model selects the native instance and clears the prior API model', async () => {
++    const tree = render({ instances: [loaded] }); button(tree, 'Use in chat').props.onClick(); await flush();
++    assert.deepEqual(globalThis.__calls, [['instances/native-instance/default']]);
++    assert.deepEqual(globalThis.__events, [['remote', null], ['close'], ['go', 'chat']]);
++});
++test('the custom row can unload and then offer the same saved version again', async () => {
++    button(render({ instances: [loaded] }), 'Unload').props.onClick(); await flush();
++    assert.deepEqual(globalThis.__calls, [['instances/native-instance/unload']]);
++    assert.equal(button(render(), 'Use version').props.disabled, false);
++});
++test('a native load failure remains visible beside the custom model', () => {
++    const tree = render({ jobs: [{ id: 'bad', kind: 'load', model: model.model, state: 'error', error: 'Engine refused config', details: 'Saved path missing' }] });
++    const notice = elements(tree).find(e => e.type === 'error-notice');
++    assert.equal(notice.props.message, 'Engine refused config'); assert.equal(notice.props.detail, 'Saved path missing');
++});
