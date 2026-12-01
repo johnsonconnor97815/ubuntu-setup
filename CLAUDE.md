@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **没有 Python 包、没有数据驱动 catalog 引擎**——那个 Python/YAML 被引擎解释的声明式安装清单是被放弃的旧方向(它要求先有 `python3-yaml`/`uv` 等前置依赖,违背"全新 Ubuntu 即用"的初衷)。脚本是**纯 bash、每软件一个、自硬编码自己的元数据**;TUI 通过读各脚本的 `meta` 子命令**动态发现**并归类——这是「只读脚本自报的有界元数据」,不是被放弃的 YAML 引擎。
 
-**部署**:**没有独立部署副本,kit 原地从 clone 跑**。`bootstrap.sh` 只把 `swkit` 软链到 `~/.local/bin/swkit`(指向 clone 里的 `swkit`),每个脚本经 lib 相对自身定位找到同仓的 `lib/`/其他脚本(`KIT_SCRIPTS_DIR`)——**clone 即唯一来源**。要改脚本直接改 clone、`git pull` 即更新(swkit 直指它们),无任何「部署副本 vs 仓库」双写。clone 放哪即装哪,删了 clone 即卸载。skills 仍需**部署**到 `~/.claude/skills/<name>/`(Claude Code)与 `~/.codex/prompts/<name>.md`(Codex)——这是 Claude Code/Codex 从固定位置读 skill 的要求,重跑 bootstrap 刷新。(`bootstrap.sh` 还会**清理**旧版遗留的 `~/.local/share/ubuntu-setup` 部署副本。)
+**部署**:**没有独立部署副本,kit 原地从 clone 跑**。`bootstrap.sh` 只把 `swkit` 软链到 `~/.local/bin/swkit`(指向 clone 里的 `swkit`),每个脚本经 lib 相对自身定位找到同仓的 `lib/`/其他脚本(`KIT_SCRIPTS_DIR`)——**clone 即唯一来源**。要改脚本直接改 clone、`git pull` 即更新(swkit 直指它们),无任何「部署副本 vs 仓库」双写。clone 放哪即装哪,删了 clone 即卸载。Claude Code 的用户级 skills 位于 `~/.claude/skills/<name>/`，重跑 bootstrap 刷新。Codex 在本仓库从 `.agents/skills/` 发现同一份源文件。(`bootstrap.sh` 还会**清理**旧版遗留的 `~/.local/share/ubuntu-setup` 部署副本。)
 
 定位为**开源产品**:脚本会在作者从未见过的陌生人机器上跑 `sudo`,所以信任与安全是一等约束,不是装饰。
 

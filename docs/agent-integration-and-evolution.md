@@ -26,7 +26,7 @@ Agent 通过本地命令执行工具调用：
 
 当前 `inspect` 一次完成这些步骤。采集范围和规则以受版本管理的 Python 代码维护，各规则有独立版本，可通过 `capabilities` 查询用途、输入和限制。JSON 是便于程序读取的结构化文本；宿主仍须按 `agent_interface` 和 Skill 处理退出码、失败与未知，不能只看命令成功。
 
-`capabilities --format json` 的 `agent_interface` 是宿主接入的公共约定，包含工作目录、运行时预检、能力查询、离线与联网检查命令、退出码含义、未知和等待结果的处理规则，以及只读授权边界。通用入口维护在 [`skills/ubuntu-inspect/SKILL.md`](../skills/ubuntu-inspect/SKILL.md)，由 `bootstrap.sh` 部署到 Claude Code 用户级 Skill、当前 Codex 用户级 Skill 和旧版 Codex 兼容 prompt；更新复核继续使用 [`skills/ubuntu-update-review/SKILL.md`](../skills/ubuntu-update-review/SKILL.md)。
+`capabilities --format json` 的 `agent_interface` 是宿主接入的公共约定，包含工作目录、运行时预检、能力查询、离线与联网检查命令、退出码含义、未知和等待结果的处理规则，以及只读授权边界。通用入口维护在 [`skills/ubuntu-inspect/SKILL.md`](../skills/ubuntu-inspect/SKILL.md)，Codex 通过仓库内 `.agents/skills/` 发现，Claude Code 用户级副本由 `bootstrap.sh` 部署；更新复核继续使用 [`skills/ubuntu-update-review/SKILL.md`](../skills/ubuntu-update-review/SKILL.md)。
 
 退出码 `0` 只表示报告保存完成。Agent 必须读取具体检查结果、依据和未知项，不能据此宣布系统稳定。当前异常退出主要通过退出码及标准错误文本报告；统一的结构化错误格式也尚未实现。
 

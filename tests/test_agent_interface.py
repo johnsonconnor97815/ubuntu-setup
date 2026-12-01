@@ -41,25 +41,28 @@ class AgentInterfaceTests(unittest.TestCase):
         self.assertIn("`unknown` means information is missing", skill)
         self.assertIn("ubuntu-inspect", bootstrap)
 
-    def test_bootstrap_deploys_current_codex_skill_and_legacy_prompt(self):
+    def test_codex_loads_project_skills_and_bootstrap_deploys_claude_copies(self):
+        skills = ("ubuntu-inspect", "ubuntu-install", "ubuntu-update-review", "zsh-setup", "claude-extensions")
         with tempfile.TemporaryDirectory() as home:
             environment = dict(os.environ, HOME=home)
             subprocess.run(
-                ["bash", "-c", "source ./bootstrap.sh; deploy_skills"],
+                ["bash", "-c", "source ./bootstrap.sh; deploy_skills; deploy_skills"],
                 cwd=ROOT,
                 env=environment,
                 check=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            skill = Path(home) / ".agents/skills/ubuntu-inspect/SKILL.md"
-            prompt = Path(home) / ".codex/prompts/ubuntu-inspect.md"
-            skill_text = skill.read_text()
-            prompt_text = prompt.read_text()
 
-        self.assertIn("name: ubuntu-inspect", skill_text)
-        self.assertNotIn("---\n", prompt_text)
-        self.assertIn("# Ubuntu Inspect", prompt_text)
+            for name in skills:
+                with self.subTest(skill=name):
+                    source = ROOT / "skills" / name / "SKILL.md"
+                    project_entry = ROOT / ".agents/skills" / name / "SKILL.md"
+                    claude_copy = Path(home) / ".claude/skills" / name / "SKILL.md"
+                    self.assertEqual(project_entry.resolve(), source)
+                    self.assertEqual(claude_copy.read_text(), source.read_text())
+                    self.assertFalse((Path(home) / ".agents/skills" / name).exists())
+                    self.assertFalse((Path(home) / ".codex/prompts" / f"{name}.md").exists())
 
 
 if __name__ == "__main__":

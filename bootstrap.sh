@@ -176,7 +176,7 @@ Headless options (any of these, or no terminal, switches off the TUI):
   --method native|npm   Install method (default: native = official installer,
                         no Node.js needed; npm requires existing Node >= 18)
   --with-node           Also install Node.js + npm via apt
-  --skip-skills         Do not deploy skills to ~/.claude / ~/.codex
+  --skip-skills         Do not deploy user skills to ~/.claude/skills
   --headless            Force the non-interactive flow even with a terminal
   --tui                 Force the TUI even when scripting flags are present
   -h, --help            Show this help and exit
@@ -312,14 +312,6 @@ maybe_chown_user() {
   if running_as_sudo_wrapper; then
     chown -R "$SUDO_USER:$(id -gn "$SUDO_USER")" "$@" 2>/dev/null || true
   fi
-}
-
-# Print a markdown file minus its leading YAML frontmatter block.
-strip_frontmatter() {
-  awk 'NR == 1 && $0 == "---" { fm = 1; next }
-       fm && $0 == "---"      { fm = 0; next }
-       fm                     { next }
-                              { print }' "$1"
 }
 
 # --- Language config (persisted under the target home) -------------------------
@@ -462,16 +454,14 @@ install_swkit_path() {
 }
 
 # --- Skill deployment ----------------------------------------------------------
-# Skills shipped to the user's machine. Add a directory under skills/ and its name here.
+# Claude Code receives user-level copies. Codex discovers the repo links under .agents/skills.
 
 SKILLS=(ubuntu-inspect ubuntu-install zsh-setup claude-extensions ubuntu-update-review)
 
 deploy_skills() {
   step "Deploy skills"
-  local target_home name src claude_dst codex_skills codex_prompts
+  local target_home name src claude_dst
   target_home="$(resolve_target_home)"
-  codex_skills="$target_home/.agents/skills"
-  codex_prompts="$target_home/.codex/prompts"
 
   for name in "${SKILLS[@]}"; do
     src="$SCRIPT_DIR/skills/$name"
@@ -486,20 +476,6 @@ deploy_skills() {
     cp -R "$src/." "$claude_dst/"
     maybe_chown_user "$claude_dst"
     info "Claude Code skill -> $claude_dst/"
-
-    # Current Codex loads standalone skills from ~/.agents/skills.
-    local codex_skill_dst="$codex_skills/$name"
-    ensure_user_dir "$codex_skill_dst"
-    cp -R "$src/." "$codex_skill_dst/"
-    maybe_chown_user "$codex_skill_dst"
-    info "Codex skill -> $codex_skill_dst/"
-
-    # Older Codex versions use top-level custom prompts. Keep this path until
-    # the supported minimum Codex version loads standalone skills.
-    ensure_user_dir "$codex_prompts"
-    strip_frontmatter "$src/SKILL.md" >"$codex_prompts/$name.md"
-    maybe_chown_user "$codex_prompts/$name.md"
-    info "Codex prompt -> $codex_prompts/$name.md"
   done
 }
 
