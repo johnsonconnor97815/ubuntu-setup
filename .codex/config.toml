@@ -3,3 +3,21 @@ inherit = "core"
 
 [shell_environment_policy.set]
 CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR = "1"
+
+[plugins."andrej-karpathy-skills@karpathy-skills"]
+enabled = true
+
+[plugins."claude-code-setup@claude-plugins-official"]
+enabled = true
+
+[plugins."claude-md-management@claude-plugins-official"]
+enabled = true
+
+[plugins."code-review@claude-plugins-official"]
+enabled = true
+
+[plugins."code-simplifier@claude-plugins-official"]
+enabled = true
+
+[plugins."commit-commands@claude-plugins-official"]
+enabled = true
