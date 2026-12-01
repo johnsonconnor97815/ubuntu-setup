@@ -32,6 +32,9 @@
 # Code-intel index — a rebuildable binary SQLite db, never part of the repo.
 .codegraph/
 
+# pi goal-loop runtime state (session owner files, goal journal) — machine-local.
+.pi-glla/
+
 # Python inspection caches and local state
 __pycache__/
 *.py[cod]
