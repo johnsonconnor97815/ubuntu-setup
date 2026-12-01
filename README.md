@@ -1,66 +1,97 @@
 # ubuntu-setup
 
-仓库包含两部分：Bash 软件管理脚本负责安装与配置，Python 原型负责检查机器状态、生成报告，并提供需要二次确认的磁盘清理命令。两者目前各自运行，尚未接入统一的安装与检查流程。
+`ubuntu-setup` 提供 Ubuntu 软件安装与配置、机器状态检查、检查报告、磁盘清理和目录迁移工具。可以直接运行命令、使用终端菜单，也可以让 Codex 或 Claude Code 按仓库的 Skill（工作说明）调用这些工具。
 
-- 软件管理：`./bootstrap.sh` 或 `swkit`，见[快速开始](#快速开始)。
-- 检查与清理：`./ubuntu-setup inspect` 和 `./ubuntu-setup cleanup`，见[检查原型与磁盘清理](#检查原型与磁盘清理)。
+仓库目前有两套独立入口：`swkit` 调用 Bash 软件管理脚本，`./ubuntu-setup` 调用 Python 检查与清理程序。**两者尚未接入统一的自动维护流程。**
+
+## 功能总览
+
+| 功能 | 已实现的范围 | 入口与说明 |
+| --- | --- | --- |
+| 软件管理 | 安装、卸载、查看状态；部分软件支持更新和配置 | `./swkit ui`、`./swkit <软件> help`；[软件目录](#脚本集合) |
+| 终端与开发环境 | zsh 插件与提示符、tmux、Ghostty、字体、输入法，以及 Python、Go、Java、Android SDK 配置 | [软件管理详情](docs/software-management.md) |
+| 系统检查 | 采集机器信息，检查软件包、依赖、驱动、服务、更新来源和部分配置；当前 `0.13.0` 有 12 条规则 | `./ubuntu-setup inspect`；[检查范围](docs/prototype.md) |
+| 报告与变化比较 | 保存 HTML 和 JSON，比较历次软件、硬件、配置及规则变化；HTML 支持搜索、筛选和打印 | 检查后生成并请求浏览器打开；[报告说明](docs/html-reports.md) |
+| 磁盘清理 | 扫描旧缓存、临时目录、回收站或指定目录，由两个模型评估风险；用户明确选择后才删除 | `./ubuntu-setup cleanup`；[清理流程](docs/disk-cleanup.md) |
+| 目录迁移 | 复制到指定挂载盘、校验副本、保留原路径入口，应用检查通过后移除旧副本 | `python3 scripts/storage_move.py`；[迁移流程](docs/storage-migration.md) |
+| AI 工具与配置 | 管理 AI 编码工具、Claude Code 扩展和 Codex 偏好；部署本地 DeepSeek，接入 Aider 代码任务 | [AI 工具目录](docs/software-management.md#ai-工具-ai)、[Codex 配置 Skill](#codex-配置-skill) |
+| 能力查询与改进记录 | 查询检查依据、版本和限制；校验并保存问题、候选修改、验证与采用记录 | `./ubuntu-setup capabilities --format json`、`./ubuntu-setup improvement`；[接入约定](docs/agent-integration-and-evolution.md) |
+
+这里列出的是代码提供的入口，不代表已在所有机器上验证。`inspect` 只读检查目标系统，但会保存本工具的记录；`cleanup` 计划会联网发送条目的路径等元数据，执行阶段会永久删除所选条目。详细副作用和限制见对应说明。
+
+**尚未实现**：检查后自动完成系统修复和驱动维护、任意新软件的版本选择与完整兼容性验证、检查核心的 MCP 服务（供 Agent 连接工具的接口），以及自动改进和采用新代码。现有 Aider、CodeGraph 等工具的 MCP 配置入口不等于检查核心已提供 MCP 服务。
 
 ## Bash 软件管理
 
 已安装的 Antigravity CLI 可用 `./swkit antigravity plan` 预览，再用 `./swkit antigravity configure` 合并 Auto 模式与精简显示设置；备份、验收和恢复见 [Antigravity CLI 配置](docs/antigravity-cli.md)。
 
-本机大模型另有 `swkit deepseek`：固定版本的下载、文件校验和独立服务准备，需显式指定大容量磁盘；当前版本、硬件要求和验收边界见 [DeepSeek 部署](docs/deepseek.md)。
+每个软件的逻辑保存在 `scripts/<软件>.sh`，共享函数在 `lib/`。可以通过三种方式使用：
 
-`swkit aider` 安装独立的 Aider 代码工具，并将本机 DeepSeek 注册为 Codex 可调用的 MCP 工作进程；配置、使用和验收边界见 [Aider 本机代码任务](docs/aider-deepseek.md)。
+- **终端菜单**：`./bootstrap.sh` 完成入口准备后打开菜单；已准备好时用 `swkit ui` 浏览目录。
+- **命令行**：例如 `swkit docker install`、`swkit zsh configure --default-shell`。
+- **Agent**：按 [Skill 入口](#装完之后)理解需求并调用同一套脚本；新增或修复脚本在本仓库中开发。
 
-把一台**全新安装的 Ubuntu**(含 Server / SSH / 无桌面)变成**用脚本集合管理软件**的机器。每个软件的**安装 / 卸载 / 配置逻辑都是一个 bash 脚本**(`scripts/<软件>.sh`,统一接口),背后由共享库 `lib/common.sh` 把项目的安全契约**写成可复用的代码**。脚本按类别组织,有三种方式驱动它们:
-
-- **TUI**——`./bootstrap.sh` 进入的现代全屏菜单,按类别浏览脚本,**钻进每个软件自己的管理界面**(装/卸/配,zsh 还能勾插件、选提示符);
-- **`swkit` 命令**——`swkit docker install` 直接跑,`swkit zsh` 开 zsh 的界面,`swkit ui` 开总目录;
-- **LLM**(Claude Code / Codex)——你说"装个 docker",它在 skill 守则下**调用**脚本(挑对的脚本与选项、解释取舍);它只**运行并推荐**脚本,**不在你机器上编写或改写脚本**。
-
-脚本统一在**本仓库**里维护。要新增软件覆盖或修过时的脚本,在仓库里加 / 改一个脚本(`cp scripts/TEMPLATE.sh`)、走正常 git 评审、再重跑 `bootstrap.sh` 部署——脚本提供稳定、确定、可测的执行,这是唯一权威来源。
-
-> 软件管理部分采用纯 Bash，每个软件一个手写脚本；TUI 通过读各脚本自报的 `meta` 动态发现并归类它们。原先由数据驱动的 catalog 安装引擎已放弃。下文的 Python 原型不执行安装脚本；`cleanup` 是唯一的删除入口，且必须先生成计划再由用户确认。
+脚本从当前仓库运行，没有独立部署副本。`bootstrap.sh` 把 `swkit` 链接到 `~/.local/bin/swkit`，并部署通用 Skill。删除或移动仓库会影响这个入口，**不会卸载已安装的软件**。拉取脚本更新后直接生效；修改需要部署的 Skill 后，再按 bootstrap 流程更新安装副本。Codex 的三个配置 Skill 另见[专节](#codex-配置-skill)。
 
 ## 快速开始
 
+在已克隆的仓库根目录运行：
+
 ```bash
-git clone <repo-url>
-cd ubuntu-setup
 ./bootstrap.sh
 ```
 
-有终端时,`./bootstrap.sh` 默认进入一个**现代全屏 TUI**(纯 bash + ANSI 自绘:accent 标题栏、圆角盒线、`●/○` 状态徽标、方向键导航、底部 keybind 栏;**无 whiptail 依赖**,非富终端回退纯文本编号菜单):
+`bootstrap.sh` 会按需准备 git、curl、ca-certificates，创建 `swkit` 入口并部署 Skill，随后打开终端菜单。它是安装与配置入口，不是只读预览。仅查看命令说明或检查机器时，可以直接运行：
 
-- **安装软件**:目录浏览器按**类别**(essentials / common / ai / runtime,其余归 other)列出脚本、实时标 `●`(已装)/`○`(未装),`→` / 回车**钻进该软件自己的管理界面**——每个脚本拥有自己手写的界面:装 / 卸 / 配,docker 显示 docker 组与服务状态,git 能设 user.name/email,**zsh 是一个组件管理器**(框架开关、提示符选择器、插件复选清单、默认 shell,见下)。操作幂等(重复安全);执行某操作时 UI **退出全屏**、直接展示真实输出(apt/sudo 密码提示正常工作)并 `tee` 到 `~/.cache/ubuntu-setup/` 的日志,完成后 `✓/✗` + 回车返回——单个操作失败只记日志、不崩会话。
-- **设置**:切换界面**语言**(中文 / English / 日本語,记到 `~/.config/ubuntu-setup/config`);**开/关 LLM 免密 sudo**(见文末)。
+```bash
+./swkit help
+./ubuntu-setup inspect
+```
 
-脚本幂等,可随时安全重跑:已装好的组件会在**真实系统**上被检测并跳过;失败后修因重跑即可续装。全程不需要整体 root——只有确需 root 的单条命令(apt、docker 加组、zsh `chsh`)会**逐命令** `sudo`;CLI 的官方安装器与 `npm install -g` 一律以当前用户身份跑。
+终端菜单按六类显示软件与检测到的安装状态，方向键移动，回车进入软件自己的管理界面。执行操作时显示真实命令输出，并将日志保存到 `~/.cache/ubuntu-setup/`；失败后可查看错误再返回菜单。不支持全屏界面的终端回退为文本菜单。
+
+“设置”提供中文、English、日本語界面切换，以及当前用户的免密 sudo 开关。语言保存在 `~/.config/ubuntu-setup/config`。免密 sudo 会改变提权权限，仅在明确需要时启用；没有终端的运行不改变该设置。
+
+以普通用户运行。需要系统权限的步骤逐条使用 `sudo`，用户目录配置和 npm 全局包安装不整体以 root 运行。脚本会先检测已有状态；状态检测通过不等于应用的全部功能已通过验证。
 
 ## 直接用 swkit
 
-`bootstrap.sh` 会把 `swkit` 软链到你的 PATH(`~/.local/bin/swkit` → clone 里的 `swkit`),可以不进 TUI 直接驱动:
+bootstrap 准备好入口后，可以在 PATH 中调用 `swkit`；准备前在仓库根目录用 `./swkit`。
 
 ```bash
-swkit list                          # 按类别列出所有脚本,已装的标 [installed]
-swkit ui                            # 打开全屏目录(同 bootstrap 的「安装软件」)
-swkit zsh                           # 打开 zsh 的组件管理器界面(无操作 = 进 UI)
-swkit search nginx                  # 在 key / 名称 / 描述里大小写不敏感地搜
-swkit docker install                # 跑 scripts/docker.sh install
-swkit docker status                 # 是否已装?退出码 0 表示是
-swkit zsh configure --default-shell # 多余参数原样透传给脚本
-swkit help
+swkit list                          # 按类别列出脚本与检测到的安装状态
+swkit ui                            # 打开软件目录
+swkit search python                 # 搜索名称、标识或说明
+swkit python help                   # 查看该脚本实际支持的操作和参数
+swkit docker install                # 安装 Docker
+swkit docker status                 # 查看脚本定义的安装状态
+swkit zsh                           # 有终端时打开 zsh 管理界面
+swkit zsh configure --default-shell # 参数原样传给脚本
+swkit --no-cache list                # 绕过目录缓存重新探测
+swkit warm                          # 预热软件目录缓存
+swkit cache clear                   # 清理目录缓存
 ```
 
-`swkit <软件> <操作> [args...]` 映射到 `scripts/<软件>.sh <操作>`,退出码原样透传。每个脚本都支持 `install`、`remove`、`status`、`meta`、`help`、`ui`(部分还有 `configure`)。`swkit <软件>` 不带操作时,有终端则打开它的 `ui` 界面、无终端则打印用法。没有对应脚本时,`swkit` 会提示从 `scripts/TEMPLATE.sh` 复制一个出来(在仓库里加,再重跑 bootstrap 部署)。
+`swkit <软件> <操作> [参数]` 调用同仓库的 `scripts/<软件>.sh`，并返回该脚本的退出码。`meta`、`status`、`help` 用于查询；支持哪些安装、更新、配置和删除操作，以各脚本的 `help` 为准。并非每个入口都提供卸载，例如 DeepSeek 的 `stop` 保留模型，不提供自动删除模型。
+
+不带操作时，有终端则打开管理界面，无终端则打印说明。没有对应脚本的软件尚未纳入管理，可按[开发说明](#新增一个软件)增加脚本。
 
 ## 脚本集合
 
-- **运行位置**:**原地从你的 clone 跑**——没有独立部署副本。`bootstrap.sh` 只把 `swkit` 软链到 `~/.local/bin/swkit`(指向 clone 里的 `swkit`),脚本经 lib 相对自身定位找到同仓的 `lib/` 与其他脚本。clone 放哪即装哪,删了 clone 即卸载。
-- **种子脚本**:`git`、`curl`、`zsh`、`fonts`、`docker`、`ghostty`、`tmux`、`rime`、`vscode`、`cursor`、`node`、`go`、`python`、`claude`、`codex`、`codegraph`、`trellis`、`mattpocock-skills`。`docker` 的 `configure` 加 docker 组 + 起服务,`git` 的 `configure` 设全局 user.name/email(写 `~/.gitconfig`,绝不 sudo);**`ghostty` 是 Ghostty 终端的安装+配置管理器**(渠道:apt〔26.04+〕→ 社区 `.deb`〔24.04/25.10〕→ snap;`swkit ghostty configure --theme <名> --font <族|none> --size <pt> --opacity <0-1> --cursor <block|bar|underline> --padding <px> --copy-on-select on|off …` 管**主题/字体/常用项**,主题按 `ghostty +list-themes` 校验、支持 `dark:…,light:…`,curated Nerd Font 经 `fonts.sh` 自动装;偏好存 `~/.config/ubuntu-setup/ghostty.conf`,写受管 drop-in `~/.config/ghostty/ubuntu-setup` 并经绝对路径 `config-file=` include 进你的 `~/.config/ghostty/config`,**不覆盖你的配置**;`swkit ghostty` 开全屏管理器。`swkit ghostty default-terminal`〔`off` 反转〕把它设为默认终端:用户态写 freedesktop `xdg-terminal-exec` 选择器(`~/.config/<desktop>-xdg-terminals.list` 首行,GNOME 25.04+ Ctrl+Alt+T 走此),best-effort 再经 `sudo update-alternatives` 注册系统 `x-terminal-emulator`(仅 .deb/apt;snap 跳过;失败仅告警)。Ghostty 是桌面 GUI 终端,SSH 时设置作用于有显示器的机器);**`tmux` 是 tmux 的安装+组件管理器**(像 `zsh` 一样按组件管理):`swkit tmux install`;`swkit tmux configure` 暴露丰富的最佳实践设置(`--theme`/`--status-position`/`--status-interval`/`--mouse`/`--clipboard`/`--focus-events`/`--aggressive-resize`/`--renumber`/`--base-index`/`--monitor-activity`/`--set-titles`/`--keymode`/`--prefix`/`--keybindings`〔`|`/`-` 分屏 + vim hjkl 窗格导航 + vi 复制〕/`--window-nav`〔Alt+1..9 跳窗口 + Shift-←/→ 前后窗口〕/`--copy-mode-key`〔自定义进 copy-mode 的键〕/`--tree-key`〔自定义窗口树 choose-tree 的键〕/`--history`/`--escape-time`/`--plugins`/`--recommended` 等)写成 `~/.tmux.conf` 里的**受管标记块**(改前备份、保留标记外内容;用主配置标记块而非单独 drop-in,因 **TPM 只从主配置 grep `@plugin`、不跟随 `source-file`**);`swkit tmux add-plugin <名|owner/repo|git-url>` / `remove-plugin <名>` 经 **TPM** 增删插件(curated:sensible / resurrect / continuum / yank / pain-control / vim-navigator / open / fzf / battery / cpu / prefix-highlight,其余按 git 仓),另有 `install-tpm` / `uninstall-tpm` / `update-plugins`、`theme <名> [flavor]`;`swkit tmux` 开全屏管理器(每个设置都是快捷 开关/选择器/输入,Appearance/Behavior/Keys/History 分组 + 视口滚动;空格勾插件、`a` 加任意仓、「Apply recommended setup」一键装 TPM+常用插件+catppuccin+人体工学键位)。无参 `configure` = 保守最佳实践基线(mouse on、vi 复制、true color、不装插件/不重映射键位);插件经 TPM 的 `bin/` 脚本无 TTY 驱动,tmux 是多路复用器、SSH/headless 完美适用);**`rime` 是 RIME 输入法的安装+组件管理器**(框架 **fcitx5**;像 `zsh`/`tmux` 一样按组件管理):`swkit rime install` 经 apt 装 `fcitx5 + fcitx5-rime + GTK/Qt IM 模块(fcitx5-frontend-all,**缺了会回退 XIM 致候选框定位错乱**)+ im-config` 并以用户态 `im-config -n fcitx5` 选定框架,写三个**受管文件**(改前备份)——IM 环境 `~/.config/environment.d/ubuntu-setup-rime.conf`(`GTK/QT/XMODIFIERS`=fcitx,需重新登录)、RIME patch `~/.local/share/fcitx5/rime/default.custom.yaml`(启用方案 + 候选词个数)、以及 **fcitx5 登录自启** `~/.config/autostart/org.fcitx.Fcitx5.desktop`(**Wayland 必需**:Ubuntu 默认的 Wayland 会话下 im-config/im-launch 不启动 IM 守护、fcitx5 包也不带 autostart,不自写则登录后无人启动 fcitx5、桌面退回自带 IBus);`swkit rime configure --schemas "luna_pinyin_simp luna_pinyin" --default-schema <id> --page-size <5-10> --recommended` 管**输入方案与选项**(curated 内置方案 luna_pinyin_simp〔简体优先〕/ luna_pinyin / bopomofo / wubi86 / cangjie5 / double_pinyin_flypy〔小鹤双拼〕… 一行说明 en/zh/ja 本地化),`add-schema`/`remove-schema`/`set-default-schema` 增删方案;**`install-rime-ice` 一键装雾凇拼音 rime-ice**(纯用户态、需 git,`git clone iDvel/rime-ice` 后清单式复制进 RIME 目录、可经 `remove-rime-ice` 精确还原);`swkit rime deploy` 触发重新部署(`fcitx5-remote -r`);`swkit rime` 开全屏管理器(空格勾方案、`d` 设默认、`a` 加任意方案、装/卸 rime-ice、Deploy/Apply recommended)。`remove` 保守(仅卸 `fcitx5-rime`,留 fcitx5/环境/数据)。RIME/fcitx5 是桌面输入法,SSH/headless 下设置作用于有显示器的机器、重新登录生效);**`fonts` 是用户态 Nerd Font 管理器**(`swkit fonts install [meslolgs|jetbrains-mono|firacode|hack]` / `swkit fonts apply [name] [size] [auto|ptyxis|gnome-terminal|gnome-desktop|instructions]` / `swkit fonts configure --font <name> --size <pt> --target <target>` / `swkit fonts ui`,装入 `~/.local/share/fonts` + `fc-cache`,把偏好保存到 `~/.config/ubuntu-setup/fonts.conf`,并用用户级 gsettings 应用到支持的本地终端/桌面 monospace,绝不 sudo);**`zsh` 是一个组件管理器**——框架(Oh My Zsh)、提示符、各插件都能**独立装/卸/增/删**,状态记在 `~/.config/zsh/ubuntu-setup.conf`,每次改动重生成受管 drop-in `~/.config/zsh/ubuntu-setup.zsh` 并在 `~/.zshrc` 加一行 source(**重跑收敛、不覆盖你自己的 `~/.zshrc`**)。动作:`install-omz` / `uninstall-omz`;`add-plugin <名|git-url>` / `remove-plugin <名>`(kit 自管插件:autosuggestions / syntax-highlighting / completions / history-substring-search / fzf / zoxide,其余按 git URL 克隆);**OMZ 原生插件** `add-omz-plugin <名>` / `remove-omz-plugin <名>`(curated:sudo / extract / colored-man-pages / command-not-found / docker / kubectl / z 等);**OMZ 设置逐项可配** `omz-setting <key> <值>`(update / magic / untracked-dirty / correction / wait-dots / hist-stamps,默认即性能/非交互安全最佳实践);`prompt git|plain|starship|powerlevel10k|pure`;`default-shell`(锁定安全);`configure [--framework|--prompt|--plugins|--omz-plugins|--omz-update|--omz-*|--no-plugins|--no-aliases|--default-shell]` 一次性全量指定;无参 = 保守 headless 基线。**`swkit zsh`(或 TUI 钻进 zsh)打开全屏组件管理器**:可交互开关框架、选提示符、空格勾选插件、`a` 键加任意 git 插件、OMZ 开启时还能勾选 OMZ 原生插件与调设置、设默认 shell——带参动作也可用 `swkit zsh add-plugin <名|url>` / `add-omz-plugin <名>` / `omz-setting <k> <v>` / `prompt <名>` 或 LLM。(**选 Starship/Powerlevel10k 会经 `fonts.sh` 自动装 MesloLGS NF**;但字形由本地客户端终端渲染,SSH 时还需在客户端装/选该字体。)**`claude` 是 Claude Code CLI 的安装器 + 扩展管理器**——装好 CLI 后,**外壳调用官方 `claude` CLI**(MCP、插件)+ 文件式(skills)管三条扩展轴:`swkit claude mcp-add <curated 名 | 名 -t stdio|http|sse -- 命令|URL>` / `mcp-remove` / `mcp-search`(curated:sequential-thinking / filesystem / memory / playwright / context7),`marketplace-add <owner/repo>` / `plugin-install <name@marketplace>` / `plugin-enable|disable`(curated marketplace:anthropics/claude-plugins-official、anthropics/skills),`skill-install <curated 名 | git-url [name] [subdir]>` / `skill-remove`(curated skill:pdf / docx / pptx / frontend-design / mcp-builder,取自 anthropics/skills)。默认 `--scope user`、全程用户态不 sudo、幂等、curated+任意添加、skill 删除前备份且 kit 自有 skill 受保护;**`swkit claude` 开三段勾选界面**(MCP / Plugins / Skills,空格切换、`x` 卸插件、「＋」行手动添加)。**`codegraph` 与 `trellis` 是两款面向 AI 编码代理的工具**(全局 npm 包、纯 CLI、绝不 sudo、缺 Node 时指向 `swkit node install`):**`codegraph`**(`@colbymchenry/codegraph`)是 100% 本地代码知识图谱——`swkit codegraph install` 装 CLI,`swkit codegraph configure [--target a,b]` = `codegraph install --yes` 把 MCP server 接入各 agent(Claude Code/Codex…),每个项目里再跑 `codegraph init -i` 建索引;**`trellis`**(`@mindfoldhq/trellis`,需 Node ≥18、运行时建议 Python ≥3.9)是把 specs/tasks/memory 持久化进 repo 的工程框架——`swkit trellis install` 装 CLI,`swkit trellis configure [--user <名>]` 在**当前 git 仓库**跑 `trellis init`(per-repo、默认从 `git config user.name` 取名、不在 git 仓内则报错,额外的 `--claude`/`--codex` 等 flag 透传);**`vscode`/`cursor` 是两款编辑器**(`swkit vscode install` 经 **Microsoft 官方 apt 源**装、回退 snap;`swkit cursor install` 取**官方 `.deb`** 经 apt 装,另有 `swkit cursor update` 重取最新 `.deb`;均为桌面 GUI 应用,SSH 下经 Remote-SSH/隧道使用);**`go`/`python` 是两套开发环境管理器**(runtime,像 `zsh`/`tmux` 一样按组件管理):**`go`** 经 `swkit go install` 装 apt `golang-go` 基础工具链,`swkit go configure --recommended`(或开 `swkit go`)一键配 **GOBIN(`~/go/bin`)上 PATH** + **GOPROXY**(curated `goproxy.cn`/`goproxy.io`/`direct` 等,经 `go env -w` 写 `~/.config/go/env`)+ **curated 工具**(`gopls`/`dlv`/`golangci-lint`/`goimports`/`staticcheck`/`gofumpt`,各经 `go install …@latest` 用户态装入 GOBIN),另有 `set-proxy`/`tools`/`update-tools`/`add-tool`/`remove-tool`;**`python`** 经 `swkit python install` 装 apt 系统层(pip+venv+dev,**绝不动系统 `python3`**),`swkit python configure --recommended`(或开 `swkit python`)装 **uv**(Astral 的现代统一管理器,官方脚本入 `~/.local/bin`、用户态不 sudo,取代 pip/venv/pipx/poetry/pyenv)+ **ruff** 等 uv 工具,另有 `install-uv`/`update-uv`/`remove-uv`、`tools`/`update-tools`/`add-tool`/`remove-tool`、`set-index`(pip+uv 包索引镜像,curated `tsinghua`/`aliyun`/`ustc`);两者的 configure/工具/代理动作均**用户态、拒绝 sudo 包裹**,仅 apt 经 `sudo_run` 逐命令提权);**`mattpocock-skills` 是 Matt Pocock skills 合集([`mattpocock/skills`](https://github.com/mattpocock/skills))的多 agent 安装器**(ai):它包一层开放 agent-skill CLI `skills`(`vercel-labs/skills`,`npx -y skills@latest`),把同一份 `SKILL.md` 装进**多个 agent**(curated:`claude-code`/`codex`/`cursor`/`opencode`/`gemini-cli`/`windsurf`/`github-copilot`,CLI 支持 70+)。**`swkit mattpocock-skills`** 开全屏管理器:**Target agents** 区勾选要配置的 agent、**Skills** 区按类目勾选要装的 skill(curated 17 个 = 仓库 plugin 钦定集,可按名加任意 skill),Actions 区一键「装推荐 17 / 更新 / 卸全部」;读直接扫各 agent 的 `~/<agent>/skills/`(离线),写走 `skills add/remove/update`。带参动作也可用 `swkit mattpocock-skills add-skill <名…>` / `remove-skill <名…>` / `set-agents <agent…>` / `update` 或 LLM;`configure --recommended` 一键装 17。目标 agent 集存 `~/.config/ubuntu-setup/mattpocock-skills.conf`,全程用户态、**绝不自动装 Node**(缺则指向 `swkit node install`、只挡写)、`remove` 永不 `--all` 以免误删其他源 skill)。
-- **统一接口**:每个 `scripts/<软件>.sh` 都支持 `meta` / `status` / `install` / `remove` / `configure`(可选) / `help`,以及 `ui`(交互界面,入口模式,**不在 `meta` 的 `ops` 里**);`status` 退出码 0 当且仅当已装/已生效(这就是幂等探针),`install`/`remove` 先查 `status` 再决定动作。
-- **更新**:在 clone 里 `git pull`(或直接改脚本)即生效——`swkit` 直指 clone,无需重新部署。脚本的唯一来源就是这个 clone;只有改了 `skills/` 才需重跑 `./bootstrap.sh` 刷新 `~/.claude`/`~/.codex` 里的 skill。(`bootstrap.sh` 还会清理旧版遗留的 `~/.local/share/ubuntu-setup` 部署副本。)
+当前有 **32 个脚本入口**，包括软件安装器、组件管理器和配置工具，不含 `TEMPLATE.sh` 与独立迁移工具。下表沿用 `swkit` 和终端菜单的实际分类。
+
+| 类别 | 脚本入口 | 功能详情 |
+| --- | --- | --- |
+| 基础工具 `essentials` | `git`、`curl`、`zsh`、`fonts`、`libxcb-cursor0` | [基础工具](docs/software-management.md#基础工具-essentials) |
+| 开发环境 `languages` | `node`、`python`、`go`、`java`、`android` | [开发环境](docs/software-management.md#开发环境-languages) |
+| 编辑器 `editors` | `vscode`、`cursor`、`nvim`、`pycharm`、`android-studio` | [编辑器](docs/software-management.md#编辑器-editors) |
+| 终端与容器 `terminal` | `docker`、`ghostty`、`tmux` | [终端与容器](docs/software-management.md#终端与容器-terminal) |
+| AI 工具 `ai` | `claude`、`codex`、`antigravity`、`opencode-desktop`、`codegraph`、`trellis`、`mattpocock-skills`、`deepseek`、`aider`、`codex-research`、`codex-response` | [AI 工具](docs/software-management.md#ai-工具-ai)、[OpenCode 桌面版](docs/opencode-desktop.md)、[Antigravity CLI 配置](docs/antigravity-cli.md) |
+| 桌面应用 `apps` | `rime`、`obsidian`、`wechat` | [桌面应用](docs/software-management.md#桌面应用-apps) |
+
+[软件管理详情](docs/software-management.md)逐项列出功能、常用操作、配置位置和限制。图形应用需要目标机器的桌面环境；SSH 能执行安装命令，不代表本地终端可以显示远端应用窗口。
+
+[Strata 0.2.22 自定义模型修复](docs/strata-custom-native-models.md)保存管理页“使用版本”按钮的本地源码补丁、构建、部署和实机验收步骤；它尚未接入 `swkit` 通用软件管理。
 
 ## 参数(headless)
 
@@ -71,7 +102,7 @@ swkit help
 | `--only claude` / `--only codex` | 只装其中一个 CLI(默认两个都装) |
 | `--method native` / `--method npm` | 安装方式。默认 `native`(官方安装器,无 Node 依赖);`npm` 要求已有 Node.js ≥ 18 与 npm,且绝不 `sudo npm install -g`(也绝不为满足 npm 而自动装 Node) |
 | `--with-node` | 额外用 apt 装 Node.js + npm |
-| `--skip-skills` | 跳过 skill 部署(不写 `~/.claude` / `~/.codex`) |
+| `--skip-skills` | 跳过 Claude Code 用户级 Skill 部署 |
 | `--headless` | 即便有终端也强制走非交互流程 |
 | `--tui` | 即便带了上面的参数也强制进 TUI(仍需有终端) |
 | `-h` / `--help` | 用法说明 |
@@ -85,15 +116,15 @@ headless 只装两个 CLI / Node / skills;git、curl、zsh、docker 等种子脚
 1. **登录**:分别运行 `claude` 和 `codex`,按提示完成登录。
 2. **管理这台机器**,两种方式任选:
    - **自己跑脚本**:`swkit list` 浏览,`swkit docker install`、`swkit zsh configure --default-shell` 直接执行。
-   - **让 LLM 管理**(任意目录下):
+   - **让 LLM 管理**:
      - Claude Code:`claude` 后直接说 "用 ubuntu-inspect skill 检查系统现状"、"用 ubuntu-install skill 装 docker"、"用 zsh-setup skill 配置 zsh"、"用 ubuntu-update-review skill 检查待更新是否安全",或 "用 claude-extensions skill 给 Claude Code 装 context7 MCP / 装个插件 / 装个 skill"
-     - Codex:输入 `$ubuntu-inspect` 再说 "检查系统现状",输入 `$ubuntu-install` 再说 "install docker",输入 `$zsh-setup` 再说 "把 zsh 装好配好",输入 `$ubuntu-update-review` 再说 "检查待更新是否安全",或输入 `$claude-extensions` 再说 "装个 MCP / 插件 / skill"
+     - Codex:在本仓库目录打开会话，输入 `$ubuntu-inspect` 再说 "检查系统现状",输入 `$ubuntu-install` 再说 "install docker",输入 `$zsh-setup` 再说 "把 zsh 装好配好",输入 `$ubuntu-update-review` 再说 "检查待更新是否安全",或输入 `$claude-extensions` 再说 "装个 MCP / 插件 / skill"
 
 LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命令的计划等你确认、再执行,失败即停并报告卡点,装完用 `status` 验证版本。**还没有脚本覆盖的软件**,在**本仓库**里加一个脚本(`cp scripts/TEMPLATE.sh`,用 `lib/common.sh` 的安全原语,往往十几行)、走正常 git 评审、重跑 bootstrap 部署——LLM 在你机器上只运行已有脚本,不在运行时生成脚本。守则见 [`skills/ubuntu-inspect/SKILL.md`](skills/ubuntu-inspect/SKILL.md)、[`skills/ubuntu-install/SKILL.md`](skills/ubuntu-install/SKILL.md)、[`skills/zsh-setup/SKILL.md`](skills/zsh-setup/SKILL.md)、[`skills/claude-extensions/SKILL.md`](skills/claude-extensions/SKILL.md) 与 [`skills/ubuntu-update-review/SKILL.md`](skills/ubuntu-update-review/SKILL.md)。
 
 > **关于 sudo 密码**:LLM 通过自己的 shell 执行 sudo,该环境**没有交互终端,无法输入密码**。所以 `bootstrap.sh`(此刻你有终端)在 TUI 的「设置」页提供一个**开关**让你开启免密 sudo;开启就让你输一次密码、写入 `/etc/sudoers.d/ubuntu-setup-llm`,使 LLM 之后免密装软件、全自动;同一开关也能随时关闭(删除该文件)。脚本里的 `sudo_run` 会先 `sudo -n true` 探测(按退出码,不看文案),通过就直接装,否则**打印出那条要你手动执行的命令并停下**,把特权交还你——**绝不经手、回显、管道或存储你的密码,绝不自行写 NOPASSWD**。这是你在 UI 里显式授予、可见可撤的边界。
 
-skill 部署位置:`~/.claude/skills/<name>/`(Claude Code 用户级 skill)、`~/.agents/skills/<name>/`(Codex 用户级 skill)与 `~/.codex/prompts/<name>.md`(旧版 Codex 兼容 prompt),`<name>` 为 `ubuntu-inspect`、`ubuntu-install`、`zsh-setup`、`claude-extensions`、`ubuntu-update-review`。重跑 `./bootstrap.sh` 会覆盖更新到最新版本。
+`ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review` 的源文件在 `skills/`。Codex 通过仓库内 `.agents/skills/` 的相对软链直接发现它们。Claude Code 继续由 `./bootstrap.sh` 更新 `~/.claude/skills/<name>/` 下的用户级副本。以前安装到 `~/.agents/skills/` 或 `~/.codex/prompts/` 的五个 Codex 副本可在核对内容后备份移出发现目录。
 
 ## Codex 配置 Skill
 
