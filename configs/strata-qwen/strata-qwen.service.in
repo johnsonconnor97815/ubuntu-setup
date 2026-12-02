@@ -1,0 +1,22 @@
+[Unit]
+Description=@DESCRIPTION@
+StartLimitIntervalSec=5min
+StartLimitBurst=8
+
+[Service]
+Type=exec
+WorkingDirectory=%h
+# The model weights live on a separately mounted data disk.
+ExecStartPre=/usr/bin/mountpoint -q @BACKING_MOUNT@
+ExecStartPre=/usr/bin/nvidia-smi --query-gpu=index --format=csv,noheader
+ExecStart=%h/.local/bin/strata serve --profile @STRATA_PROFILE@ --host @HOST@ --port @PORT@
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Restart=on-failure
+RestartSec=20s
+KillMode=mixed
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=default.target

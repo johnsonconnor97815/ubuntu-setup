@@ -93,6 +93,8 @@ swkit cache clear                   # 清理目录缓存
 
 [Strata 0.2.22 自定义模型修复](docs/strata-custom-native-models.md)保存管理页“使用版本”按钮的本地源码补丁、构建、部署和实机验收步骤；它尚未接入 `swkit` 通用软件管理。
 
+[Strata 本地 Qwen 开机自启](docs/strata-qwen-autostart.md)保存 systemd 用户级服务模板 [strata-qwen.service.in](configs/strata-qwen/strata-qwen.service.in)、调度降权设置及日常启停与恢复步骤；它尚未接入 `swkit` 通用软件管理。
+
 ## 参数(headless)
 
 带任一安装参数、或在无终端环境(如 CI)运行时,脚本不进 TUI,改走 headless 流程并遵循这些参数:
