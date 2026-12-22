@@ -65,6 +65,7 @@ swkit search python                 # 搜索名称、标识或说明
 swkit python help                   # 查看该脚本实际支持的操作和参数
 swkit docker install                # 安装 Docker
 swkit docker status                 # 查看脚本定义的安装状态
+swkit ssh install                   # 安装并开启 SSH,放行后再启用 UFW 防火墙
 swkit zsh                           # 有终端时打开 zsh 管理界面
 swkit zsh configure --default-shell # 参数原样传给脚本
 swkit --no-cache list                # 绕过目录缓存重新探测
@@ -78,16 +79,18 @@ swkit cache clear                   # 清理目录缓存
 
 ## 脚本集合
 
-当前有 **32 个脚本入口**，包括软件安装器、组件管理器和配置工具，不含 `TEMPLATE.sh` 与独立迁移工具。下表沿用 `swkit` 和终端菜单的实际分类。
+这里列出 **33 个脚本入口**，包括软件安装器、组件管理器和配置工具，不含 `TEMPLATE.sh` 与独立迁移工具。下表沿用 `swkit` 和终端菜单的实际分类。
 
 | 类别 | 脚本入口 | 功能详情 |
 | --- | --- | --- |
-| 基础工具 `essentials` | `git`、`curl`、`zsh`、`fonts`、`libxcb-cursor0` | [基础工具](docs/software-management.md#基础工具-essentials) |
+| 基础工具 `essentials` | `git`、`curl`、`ssh`、`zsh`、`fonts`、`libxcb-cursor0` | [基础工具](docs/software-management.md#基础工具-essentials) |
 | 开发环境 `languages` | `node`、`python`、`go`、`java`、`android` | [开发环境](docs/software-management.md#开发环境-languages) |
 | 编辑器 `editors` | `vscode`、`cursor`、`nvim`、`pycharm`、`android-studio` | [编辑器](docs/software-management.md#编辑器-editors) |
 | 终端与容器 `terminal` | `docker`、`ghostty`、`tmux` | [终端与容器](docs/software-management.md#终端与容器-terminal) |
 | AI 工具 `ai` | `claude`、`codex`、`antigravity`、`opencode-desktop`、`codegraph`、`trellis`、`mattpocock-skills`、`deepseek`、`aider`、`codex-research`、`codex-response` | [AI 工具](docs/software-management.md#ai-工具-ai)、[OpenCode 桌面版](docs/opencode-desktop.md)、[Antigravity CLI 配置](docs/antigravity-cli.md) |
 | 桌面应用 `apps` | `rime`、`obsidian`、`wechat` | [桌面应用](docs/software-management.md#桌面应用-apps) |
+
+`ssh install` 安装 OpenSSH Server 与 UFW,先放行 `OpenSSH` 规则再启用防火墙并启动 SSH 服务;卸载时保留 UFW 及规则。
 
 [软件管理详情](docs/software-management.md)逐项列出功能、常用操作、配置位置和限制。图形应用需要目标机器的桌面环境；SSH 能执行安装命令，不代表本地终端可以显示远端应用窗口。
 
