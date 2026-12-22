@@ -6,5 +6,5 @@ After=graphical-session.target
 Type=oneshot
 UMask=0077
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 "%S/ubuntu-setup/rime-hotwords/scripts/update_hotwords.py" --state-dir "%S/ubuntu-setup/rime-hotwords"
+ExecStart=/usr/bin/python3 "%S/ubuntu-setup/rime-hotwords/scripts/update_hotwords.py" --state-dir "%S/ubuntu-setup/rime-hotwords" --tools-dir /usr/bin
 TimeoutStartSec=12min
