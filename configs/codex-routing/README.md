@@ -10,6 +10,37 @@
 | `routing_sol` | `gpt-6.1-sol` / `xhigh` | 按需要处理独立的较大工作，叶子代理 |
 | `routing_luna` | `gpt-6-luna` / `low` | 按需要提取明确范围的数据，叶子代理 |
 
+## 实现与返修
+
+主会话负责实现、测试和返修，按需使用上表中的 Codex 子代理。取消 Gemini 自动分派时，
+只替换[全局指令](AGENTS.md)中职责说明和旧的 Gemini 分派段，保留其他规则。
+在用户的 `config.toml` 中按[配置片段](config.toml)将
+`antigravity-mcp@pymodel-antigravity-mcp` 的 `enabled` 设为 `false`。
+这也会让旧的 `codex-antigravity` 备用命令在配置检查时退出。独立的 `agy` 配置不变。
+
+修改前备份两份文件并记录权限。用 `codex debug prompt-input` 核对新会话已加载主会话职责，
+没有旧分派段或 Antigravity 插件技能，再检查新会话的 MCP 服务列表中没有 `antigravity`。
+回退前核对后续改动，只恢复本次修改的段落和插件开关。
+
+## 主动并行
+
+[全局指令模板](AGENTS.md) 要求主会话主动判断并行能否缩短总耗时。可独立核查的工作
+按需分派，短任务和依赖上一步结果的工作由主会话处理。保留原有的顾问触发条件、单一写入者
+和主会话验收要求。用户给出的分工和用量限制优先。
+
+[配置片段](config.toml) 中的 `agents.max_concurrent_threads_per_session = 128`
+将每个会话的子代理并发上限设为 128，主会话另计。每个子代理都会消耗额度。
+仅部署这项偏好时，合并 `[agents]` 的并发值和指令中的 `### Parallel execution` 段，
+保留已有模型、推理强度和其他用户设置。原段标题为 `### Optional execution helpers`
+时应原位更新，避免重复追加。更新前备份有效文件并记录权限与摘要，恢复前核对后续改动。
+
+在 ChatGPT 桌面端新建本地 Codex 会话验收。用 `codex debug prompt-input` 核对
+全局指令和包含主会话的 129 个名额，再查看实际分派与子任务的时间区间。普通聊天的
+自定义指令和 ChatGPT Work 的托管环境分别验证。本地配置无法为托管环境设置并发上限。
+[并发配置](https://learn.chatgpt.com/docs/config-file/config-reference)、
+[子代理说明](https://learn.chatgpt.com/docs/agent-configuration/subagents)和
+[持久模式](https://learn.chatgpt.com/docs/long-running-work)分别说明这些功能的适用范围。
+
 ## 什么时候请顾问
 
 | Sol 遇到的情况 | 咨询的具体问题 |
@@ -106,6 +137,47 @@ Astra 的“不调用工具、不执行、不创建子代理”是行为指令�
 不进入仓库。恢复前核对当前哈希；存在后续改动时拒绝覆盖。
 
 ## 验证范围与用量
+
+### 历史验证记录（Gemini 自动分派已取消）
+
+2026-12-15 在 Ubuntu 24.04.5 上，用 ChatGPT 桌面版内置 Codex 0.177.4
+的 `app-server` 启动临时会话，主模型为 `gpt-6.3-astra`，插件为 Antigravity MCP 2.12.0。
+测试只要求按规格实现预约工具和测试，没有点名模型或要求分派。
+
+- 在 `on-request` 和 `auto_review` 下，Codex 自行调用 `delegate`，由
+  `gemini-4-neon-xhigh` 实现。首版 21 项测试通过，Codex 额外检查发现特殊字符会导致
+  输出异常，主动调用 `follow_up`。两次执行的 `session_id` 相同，插件记录
+  `continuation.resumed = true`。复测 23 项通过，全程只有一条用户请求。
+- 对照会话将审批策略临时设为 `never`，需要审批的写入调用未能启动。
+  Codex 检查执行记录和文件状态后在本地完成。自动分派仍受当前工具可用性和审批策略约束。
+
+这次验证覆盖桌面内置引擎的新会话。没有测量速度差异，也未验证所有已有聊天的热加载。
+
+### ChatGPT 桌面端并行验收
+
+2026-12-14 在 Ubuntu 24.04.5 x86_64 上，ChatGPT 桌面端 26.1209.41427
+内置 Codex 0.177.4。新建的桌面本地 Codex 会话加载了并行指令和 129 个名额。
+主模型沿用该机的 GPT-6.3 Astra `xhigh`，四个子代理均为 GPT-6.1 Sol `xhigh`。
+独立 CLI 0.174.0 和 npm CLI 0.177.4 也读到了该指令和相同名额。持久模式未设为全局默认。
+
+按 [合成日志合同](smoke/workspace/README.md) 只读复核无效候选、重复记录、
+按服务归组的错误和重试行号。下表的普通输入已扣除缓存输入，桌面数据包含主会话及全部
+子代理。两次运行的入口和计时范围不同，期间服务档位也发生变化，耗时只供观察。
+
+| 运行方式 | 耗时 | 普通输入 | 缓存输入 | 输出 | 结果 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 内置引擎 `exec --ephemeral`，未指定分派，实际单独完成 | 18.64 秒 | 33,134 | 30,080 | 203 | 四项正确 |
+| 桌面端明确要求四个子代理，各核对一项 | 47.78 秒 | 82,690 | 499,200 | 1,645 | 四项正确 |
+
+第一轮第一个子代理完成时第四个尚未开始。随后复用同一组代理，各自执行
+`date -u +%s.%N && sleep 25 && date -u +%s.%N`，按最早结束减最晚开始计算，
+四条命令共同运行了 11.37 秒。表中不含此计时补测。已验证四个同时运行，未做 128 个满载测试。
+
+另用内置引擎运行 `codex exec --json --ephemeral --sandbox read-only`，
+仅该次用 `-c agents.max_concurrent_threads_per_session=4` 限制用量。
+请求尽快独立核对重启等待、系统信息解析、浏览器打开和规则异常隔离四项实现与测试，
+没有要求分派。事件流记录了三次成功的 `spawn_agent`，四项答复都能在源码和测试中核对。
+这是单次自主分派记录。临时运行没有保存完整子代理用量，未纳入上表。
 
 ### 第二意见和真实等待超时
 

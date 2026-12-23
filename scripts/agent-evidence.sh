@@ -11,7 +11,7 @@ name=Agent evidence and record rules
 category=ai
 tags=cli
 ops=install,configure,plan
-desc=Merge shared evidence rules and deploy a reusable Codex and Claude Skill
+desc=Merge shared evidence rules into Codex and Claude instructions
 META
 }
 _evidence_run() {
@@ -37,7 +37,8 @@ Usage: swkit agent-evidence <plan|configure|install|status|meta|help|ui>
 
 plan/status do not write files or call models. configure preserves existing
 instructions, backs up changes privately and writes HTML/JSON reports.
-Customized same-name rules or Skills block writes instead of being overwritten.
+Customized same-name rules block writes. The Skill stays in this repository.
+No operation creates, updates or removes a user-level Skill.
 Loading and behavior require separate new-session verification; see the Skill.
 USAGE
 }

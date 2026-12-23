@@ -14,10 +14,11 @@
 #
 # bootstrap.sh itself is a LAUNCHER: it ensures a few dependencies (git/curl/ca-certificates),
 # symlinks `swkit` onto PATH so the kit RUNS IN PLACE from this clone (no separate deployed
-# copy — the clone is the single source of truth), deploys the skills, then opens the TUI:
+# copy — the clone is the single source of truth), then opens the TUI:
 # "Install software" hands off to the shared catalog browser (ui_catalog) which lists scripts
 # by category and drills into each script's OWN ui(); a Settings page switches language and
-# toggles passwordless sudo. Keep the clone where you want it installed.
+# toggles passwordless sudo. Bundled skills are discovered from this project, without
+# copying them into user directories. Keep the clone where you want it installed.
 #
 # Usage: ./bootstrap.sh [--only claude|codex] [--method native|npm] [--with-node]
 #                       [--skip-skills] [--headless] [--tui]
@@ -46,7 +47,6 @@ source "$SCRIPT_DIR/lib/common.sh"
 # Run state (set by parse_args / main)
 ONLY=""           # "" = both, or "claude" / "codex"  (headless only)
 METHOD="native"   # "native" (official installer) or "npm"  (headless only)
-SKIP_SKILLS=0
 WITH_NODE=0       # headless: also install Node.js + npm
 HEADLESS=0        # forced headless by a scripting flag
 FORCE_TUI=0       # --tui forces the menu when a terminal is present
@@ -161,7 +161,7 @@ Usage: ./bootstrap.sh [options]
 
 Sets up a fresh Ubuntu (20.04+) machine to manage its software via a collection of scripts
 (scripts/*.sh) backed by a shared library (lib/common.sh). The kit runs in place from this
-clone — bootstrap just symlinks `swkit` onto your PATH, deploys the skills, and provides a TUI
+clone — bootstrap just symlinks `swkit` onto your PATH and provides a TUI
 front end. Keep the clone where you want it installed (deleting it removes the kit).
 
 With a terminal and no scripting flags it opens a modern full-screen TUI (lib/ui.sh, with a
@@ -169,14 +169,16 @@ plain-text fallback — no whiptail needed): "Install software" browses the scri
 by category and drills into each script's OWN interactive screen (install/remove/configure/
 plugins/…), and a Settings page switches language and toggles passwordless sudo for the LLM.
 Run scripts directly with `swkit <software> <op>` (or `swkit <software>` for its screen),
-or ask the LLM (via the bundled skills) to run them for you.
+or ask the LLM (via the bundled skills) to run them for you. Start Claude Code or Codex
+from this clone to use its project skills: .claude/skills for Claude Code and .agents/skills
+for Codex. Bootstrap does not deploy skills to user directories.
 
 Headless options (any of these, or no terminal, switches off the TUI):
   --only claude|codex   Install only one of the two CLIs (default: both)
   --method native|npm   Install method (default: native = official installer,
                         no Node.js needed; npm requires existing Node >= 18)
   --with-node           Also install Node.js + npm via apt
-  --skip-skills         Do not deploy user skills to ~/.claude/skills
+  --skip-skills         Legacy flag: select headless mode; skills stay project-local
   --headless            Force the non-interactive flow even with a terminal
   --tui                 Force the TUI even when scripting flags are present
   -h, --help            Show this help and exit
@@ -231,7 +233,7 @@ parse_args() {
         shift
         ;;
       --skip-skills)
-        SKIP_SKILLS=1
+        # Keep the historical mode selection; skills are always project-local now.
         HEADLESS=1
         shift
         ;;
@@ -263,7 +265,7 @@ running_as_sudo_wrapper() {
   [[ $EUID -eq 0 && -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]
 }
 
-# Home directory the kit/skills should land in: the real user's home when the script
+# Home directory for kit links and settings: the real user's home when the script
 # itself was wrapped in sudo, $HOME otherwise. Never the literal `~`.
 resolve_target_home() {
   if running_as_sudo_wrapper; then
@@ -453,32 +455,6 @@ install_swkit_path() {
   info "swkit -> $bindir/swkit -> $SCRIPT_DIR/swkit (run 'swkit list' to browse the collection)."
 }
 
-# --- Skill deployment ----------------------------------------------------------
-# Claude Code receives user-level copies. Codex discovers the repo links under .agents/skills.
-
-SKILLS=(ubuntu-inspect ubuntu-install zsh-setup claude-extensions ubuntu-update-review)
-
-deploy_skills() {
-  step "Deploy skills"
-  local target_home name src claude_dst
-  target_home="$(resolve_target_home)"
-
-  for name in "${SKILLS[@]}"; do
-    src="$SCRIPT_DIR/skills/$name"
-    if [[ ! -f "$src/SKILL.md" ]]; then
-      error "Skill source not found: $src/SKILL.md (run from a full clone of the repo)."
-      exit 1
-    fi
-
-    # Claude Code: user-level skill directory (overwrite = idempotent update).
-    claude_dst="$target_home/.claude/skills/$name"
-    ensure_user_dir "$claude_dst"
-    cp -R "$src/." "$claude_dst/"
-    maybe_chown_user "$claude_dst"
-    info "Claude Code skill -> $claude_dst/"
-  done
-}
-
 # --- Interactive flows (front end composed from lib/ui.sh) ---------------------
 # bootstrap is a launcher. It opens a top-level menu, hands "Install software" to the
 # shared catalog browser (ui_catalog — it lists every script by category, marks installed
@@ -552,7 +528,10 @@ All done. Next steps:
        swkit list                       # browse the script collection
        swkit docker install             # run a script yourself
        claude:  "Use the ubuntu-install skill to install docker"
-       codex:   type '/ubuntu-install' and then ask it to install docker
+       codex:   type '$ubuntu-install' and then ask it to install docker
+
+Start Claude Code or Codex from this clone to use its project skills (.claude/skills and
+.agents/skills respectively). Bootstrap does not deploy skills to user directories.
 
 Re-running ./bootstrap.sh at any time is safe — installed components are skipped. The kit runs
 in place from this clone; `git pull` here updates the scripts (swkit points straight at them).
@@ -583,12 +562,6 @@ run_headless() {
   if [[ $want_codex  -eq 1 ]]; then "$dir/codex.sh"  install "${method_args[@]}"; fi
   if [[ $WITH_NODE   -eq 1 ]]; then "$dir/node.sh"   install; fi
 
-  if [[ $SKIP_SKILLS -eq 1 ]]; then
-    info "Skipping skill deployment (--skip-skills)."
-  else
-    deploy_skills
-  fi
-
   step "Verify installation"
   [[ $want_claude -eq 1 ]] && verify_cli claude
   [[ $want_codex  -eq 1 ]] && verify_cli codex
@@ -606,7 +579,6 @@ main() {
     warn "You ran this script under sudo as a whole. That is not recommended:"
     warn "the CLIs will be installed into root's home, not yours. Prefer running"
     warn "as your normal user — sudo is applied per command only where required."
-    warn "skills will still be deployed to the real user's home: $(resolve_target_home)"
   fi
 
   load_config
@@ -615,7 +587,6 @@ main() {
   # TUI when there is a terminal and either nothing forces headless, or --tui overrides.
   if have_tty && { [[ $HEADLESS -eq 0 ]] || [[ $FORCE_TUI -eq 1 ]]; }; then
     install_swkit_path
-    deploy_skills
     run_tui
   else
     run_headless

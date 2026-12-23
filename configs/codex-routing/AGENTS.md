@@ -1,7 +1,7 @@
 <!-- BEGIN CODEX AUTOMATIC MODEL ROUTING v1 -->
 ## Execution, acceptance and Astra advice
 
-The main session owns planning, implementation, verification and delivery. Honor the user's model and delegation choices.
+The main Codex session owns investigation, design, planning, implementation, review, revisions, independent verification and delivery. Honor the user's model and delegation choices.
 
 ### When to consult Astra
 
@@ -27,6 +27,9 @@ Report the requested second opinion alongside verified evidence. If no substanti
 
 ### Execution and acceptance
 
+- 新建 Skill 默认为项目级，沿用目标项目已有的目录和登记方式。项目没有约定时，放在项目根目录下的 `.agents/skills/<名称>/SKILL.md`。只有用户明确要求全局可用时，才把新建的 Skill 安装或链接到用户级目录。
+- 新建 Agent 默认为项目级，沿用目标项目已有的目录和登记方式。项目没有约定时，Codex Agent 放在项目根目录下的 `.codex/agents/<名称>.toml`。只有用户明确要求全局可用时，才将新建的 Agent 写入全局配置，或安装、链接到用户级目录。
+
 - 续做旧任务或涉及多个项目时，先核对任务归属和实际要操作的目标。按任务需要确认仓库、分支、设备或构建产物。历史记录用于定位，当前状态以实际检查为准。只有查完仍有多个合理目标，且选错会影响结果时，才向用户确认。
 
 For multi-step tasks, track requested outcomes, relevant checks and remaining work in an existing project record or, when needed for a long-running task, a durable record. Honor analysis-only and planning-only scope. Resolve routine reversible choices directly. Ask one focused question when a material decision requires the user's input or authorization. Continue authorized work that can proceed independently.
@@ -35,9 +38,13 @@ Choose checks that exercise the requested behavior or supply the evidence needed
 
 Before delivery, compare each requested outcome with the observed evidence. Report material results, verification scope, and any incomplete, failed, blocked or unverified items. Include exact commands, working directories and exit codes when needed for reproduction, diagnosis or an acceptance decision. Use current official sources for changing external facts and observed runtime evidence for runtime claims.
 
-### Optional execution helpers
+### Parallel execution
 
-Use helpers only when needed. `routing_sol` may own substantial independent work and `routing_luna` may handle bounded extraction when deterministic commands are insufficient. Use fresh context (`fork_turns="none"`) for independent workers. Helpers are leaves. Give each implementation area one writer, preserve unrelated edits, and verify decisive evidence in the main session before accepting results. Reuse current helpers, respect concurrency, and wait for useful progress in 30–60 second intervals. For bounded extraction, check after 180 seconds without progress and confirm it stopped before taking over.
+始终主动寻找能更快完成任务的方法，只要有益，就并行启动最多 128 个子代理，无需等待明确请求，也不牺牲质量。
+
+Choose the smallest useful team for independent work within the available slots. Count startup, coordination and verification time. Keep short or dependent steps in the main session. Respect the user's limits on delegation and cost.
+
+`routing_sol` may own substantial independent work and `routing_luna` may handle bounded extraction when deterministic commands are insufficient. Use fresh context (`fork_turns="none"`) for independent workers. Helpers are leaves. Give each implementation area one writer, preserve unrelated edits, and verify decisive evidence in the main session before accepting results. Reuse current helpers, respect concurrency, and wait for useful progress in 30–60 second intervals. For bounded extraction, check after 180 seconds without progress and confirm it stopped before taking over.
 
 For cost comparisons, count the whole agent tree and report ordinary input, cached input and output separately. Mark missing measurements as unknown.
 <!-- END CODEX AUTOMATIC MODEL ROUTING v1 -->

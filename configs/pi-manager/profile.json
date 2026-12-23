@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "shared": {},
+  "extensions": [],
+  "cli": {
+    "keybindings": {}
+  },
+  "desktop": {}
+}

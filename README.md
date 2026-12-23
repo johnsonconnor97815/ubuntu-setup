@@ -31,7 +31,7 @@
 - **命令行**：例如 `swkit docker install`、`swkit zsh configure --default-shell`。
 - **Agent**：按 [Skill 入口](#装完之后)理解需求并调用同一套脚本；新增或修复脚本在本仓库中开发。
 
-脚本从当前仓库运行，没有独立部署副本。`bootstrap.sh` 把 `swkit` 链接到 `~/.local/bin/swkit`，并部署通用 Skill。删除或移动仓库会影响这个入口，**不会卸载已安装的软件**。拉取脚本更新后直接生效；修改需要部署的 Skill 后，再按 bootstrap 流程更新安装副本。Codex 的三个配置 Skill 另见[专节](#codex-配置-skill)。
+脚本直接从当前仓库运行。`bootstrap.sh` 把 `swkit` 链接到 `~/.local/bin/swkit`。移动或删除仓库会影响这个入口，不会卸载已安装的软件。更新仓库即可更新脚本和项目 Skill。在仓库根目录新开会话即可检查技能列表。
 
 ## 快速开始
 
@@ -41,7 +41,7 @@
 ./bootstrap.sh
 ```
 
-`bootstrap.sh` 会按需准备 git、curl、ca-certificates，创建 `swkit` 入口并部署 Skill，随后打开终端菜单。它是安装与配置入口，不是只读预览。仅查看命令说明或检查机器时，可以直接运行：
+`bootstrap.sh` 会按需准备 git、curl、ca-certificates，创建 `swkit` 入口，随后打开终端菜单。它是安装与配置入口，不是只读预览。仅查看命令说明或检查机器时，可以直接运行：
 
 ```bash
 ./swkit help
@@ -98,6 +98,15 @@ swkit cache clear                   # 清理目录缓存
 
 [Strata 本地 Qwen 开机自启](docs/strata-qwen-autostart.md)保存 systemd 用户级服务模板 [strata-qwen.service.in](configs/strata-qwen/strata-qwen.service.in)、调度降权设置及日常启停与恢复步骤；它尚未接入 `swkit` 通用软件管理。
 
+### Qwen4 本地自启
+
+[llama-qwen4.service](configs/llama-qwen4/llama-qwen4.service) 使用 `~/.local/bin/llama serve` 加载 `~/.cache/qwen4-unbound-v1.2/Q4_K_M/` 下的两份 GGUF 分片，只监听 `127.0.0.1:8081`。上下文长度为 65,536 个词元，单次处理一个请求。
+
+1. 核对 NVIDIA 驱动、显存和分片路径。用 `systemd-analyze --user verify configs/llama-qwen4/llama-qwen4.service` 校验服务文件，备份已有同名配置后将文件放入 `~/.config/systemd/user/`。
+2. 若正在使用 Strata，确认没有请求在执行或排队，再停用 `strata-vram-autoscaler.service` 和 `strata-qwen.service`。前者会拉起后者，两个模型可能争用显存。
+3. 执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now llama-qwen4.service`。需要在登录前启动时，用 `loginctl show-user "$USER" -p Linger` 确认 `Linger=yes`，未启用时执行 `loginctl enable-linger "$USER"`。
+4. 用 `curl -fsS http://127.0.0.1:8081/v1/models` 核对模型，并通过客户端实际提问。切回 Strata 前先执行 `systemctl --user disable --now llama-qwen4.service`，再恢复原先启用的 Strata 服务。
+
 ## 参数(headless)
 
 带任一安装参数、或在无终端环境(如 CI)运行时,脚本不进 TUI,改走 headless 流程并遵循这些参数:
@@ -107,12 +116,12 @@ swkit cache clear                   # 清理目录缓存
 | `--only claude` / `--only codex` | 只装其中一个 CLI(默认两个都装) |
 | `--method native` / `--method npm` | 安装方式。默认 `native`(官方安装器,无 Node 依赖);`npm` 要求已有 Node.js ≥ 18 与 npm,且绝不 `sudo npm install -g`(也绝不为满足 npm 而自动装 Node) |
 | `--with-node` | 额外用 apt 装 Node.js + npm |
-| `--skip-skills` | 跳过 Claude Code 用户级 Skill 部署 |
+| `--skip-skills` | 兼容旧命令，仍选择非交互流程。`--tui` 优先。两种流程都不安装用户级 Skill |
 | `--headless` | 即便有终端也强制走非交互流程 |
 | `--tui` | 即便带了上面的参数也强制进 TUI(仍需有终端) |
 | `-h` / `--help` | 用法说明 |
 
-headless 只装两个 CLI / Node / skills;git、curl、zsh、docker 等种子脚本可在 TUI 里管,或用 `swkit` 直接跑。
+非交互流程可安装 Claude Code、Codex 和可选的 Node.js。其他软件可在终端菜单中管理，也可以直接用 `swkit`。
 
 **免密 sudo** 只在 UI 里开关——**没有命令行参数**:TUI 里在「设置」页,headless 里为一次性提示。开关显示当前状态、可来回切换;非交互运行(无终端)保持现状不动。
 
@@ -122,14 +131,42 @@ headless 只装两个 CLI / Node / skills;git、curl、zsh、docker 等种子脚
 2. **管理这台机器**,两种方式任选:
    - **自己跑脚本**:`swkit list` 浏览,`swkit docker install`、`swkit zsh configure --default-shell` 直接执行。
    - **让 LLM 管理**:
-     - Claude Code:`claude` 后直接说 "用 ubuntu-inspect skill 检查系统现状"、"用 ubuntu-install skill 装 docker"、"用 zsh-setup skill 配置 zsh"、"用 ubuntu-update-review skill 检查待更新是否安全",或 "用 claude-extensions skill 给 Claude Code 装 context7 MCP / 装个插件 / 装个 skill"
+     - 在本仓库根目录运行 `claude`，可以说 "用 ubuntu-inspect skill 检查系统现状"、"用 ubuntu-install skill 装 docker"、"用 zsh-setup skill 配置 zsh"、"用 ubuntu-update-review skill 检查待更新是否安全",或 "用 claude-extensions skill 给 Claude Code 装 context7 MCP / 装个插件 / 装个 skill"
      - Codex:在本仓库目录打开会话，输入 `$ubuntu-inspect` 再说 "检查系统现状",输入 `$ubuntu-install` 再说 "install docker",输入 `$zsh-setup` 再说 "把 zsh 装好配好",输入 `$ubuntu-update-review` 再说 "检查待更新是否安全",或输入 `$claude-extensions` 再说 "装个 MCP / 插件 / skill"
 
-LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命令的计划等你确认、再执行,失败即停并报告卡点,装完用 `status` 验证版本。**还没有脚本覆盖的软件**,在**本仓库**里加一个脚本(`cp scripts/TEMPLATE.sh`,用 `lib/common.sh` 的安全原语,往往十几行)、走正常 git 评审、重跑 bootstrap 部署——LLM 在你机器上只运行已有脚本,不在运行时生成脚本。守则见 [`skills/ubuntu-inspect/SKILL.md`](skills/ubuntu-inspect/SKILL.md)、[`skills/ubuntu-install/SKILL.md`](skills/ubuntu-install/SKILL.md)、[`skills/zsh-setup/SKILL.md`](skills/zsh-setup/SKILL.md)、[`skills/claude-extensions/SKILL.md`](skills/claude-extensions/SKILL.md) 与 [`skills/ubuntu-update-review/SKILL.md`](skills/ubuntu-update-review/SKILL.md)。
+LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命令的计划等你确认、再执行,失败即停并报告卡点,装完用 `status` 验证版本。**还没有脚本覆盖的软件**,在**本仓库**里加一个脚本(`cp scripts/TEMPLATE.sh`,用 `lib/common.sh` 的安全原语,往往十几行)，经 Git 评审后从更新的仓库运行。LLM 在你机器上只运行已有脚本,不在运行时生成脚本。守则见 [`skills/ubuntu-inspect/SKILL.md`](skills/ubuntu-inspect/SKILL.md)、[`skills/ubuntu-install/SKILL.md`](skills/ubuntu-install/SKILL.md)、[`skills/zsh-setup/SKILL.md`](skills/zsh-setup/SKILL.md)、[`skills/claude-extensions/SKILL.md`](skills/claude-extensions/SKILL.md) 与 [`skills/ubuntu-update-review/SKILL.md`](skills/ubuntu-update-review/SKILL.md)。
 
 > **关于 sudo 密码**:LLM 通过自己的 shell 执行 sudo,该环境**没有交互终端,无法输入密码**。所以 `bootstrap.sh`(此刻你有终端)在 TUI 的「设置」页提供一个**开关**让你开启免密 sudo;开启就让你输一次密码、写入 `/etc/sudoers.d/ubuntu-setup-llm`,使 LLM 之后免密装软件、全自动;同一开关也能随时关闭(删除该文件)。脚本里的 `sudo_run` 会先 `sudo -n true` 探测(按退出码,不看文案),通过就直接装,否则**打印出那条要你手动执行的命令并停下**,把特权交还你——**绝不经手、回显、管道或存储你的密码,绝不自行写 NOPASSWD**。这是你在 UI 里显式授予、可见可撤的边界。
 
-`ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review` 的源文件在 `skills/`。Codex 通过仓库内 `.agents/skills/` 的相对软链直接发现它们。Claude Code 继续由 `./bootstrap.sh` 更新 `~/.claude/skills/<name>/` 下的用户级副本。以前安装到 `~/.agents/skills/` 或 `~/.codex/prompts/` 的五个 Codex 副本可在核对内容后备份移出发现目录。
+本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup` 和 `pi-reset`。两组入口都是指向 [`skills/`](skills/) 的相对软链，随 Git 检出即可使用。
+
+旧版可能在 `~/.claude/skills/`、`~/.agents/skills/` 或 `~/.codex/prompts/` 留下副本。更新仓库不会改动这些目录。迁移时先比对同名文件与项目源文件，保留个人修改，备份后再把已确认的旧副本移出用户级目录。分别从项目内和项目外新开会话，检查这些入口是否只在项目内出现。
+
+## 在 Codex 中管理 Pi
+
+项目 Agent [`pi-manager`](docs/pi-manager.md) 负责 Pi CLI 和 Pi Desktop（`justhil/pi-app`）的安装、升级、配置和排障。可以说「比较终端版和桌面版为什么显示不同的模型，不改配置」。需要预览重置时，说「只预览重置 Pi 会删除哪些目录」或输入「`$pi-reset` 只预览」都交给该 Agent 处理。
+
+例如「把 Pi 的默认模型改成 X」，当两端确实共用该设置时，Agent 会先说明影响，修改一次，再分别验证两端。如果只想改桌面版，请明确说「只改 Pi Desktop」。详见[共享配置处理方式](docs/pi-manager.md#修改共享配置)。
+
+日常调整只改目标机。明确说「把当前默认模型记进方案」或「换机也用」时，Agent 才更新[个人配置方案](configs/pi-manager/profile.json)。只保存指定的模型、扩展、快捷键和桌面偏好，不保存登录凭证和会话。
+
+重装或换机时，可以说「先预览 Pi 个人配置方案」或「把 Pi 个人配置方案恢复到本机」。恢复时先备份已有文件，再按方案替换冲突项，其他设置保持原样。运行 `python3 configs/pi-manager/check.py` 只检查方案，`python3 configs/pi-manager/restore.py shared` 只预览共享设置的差异。详见[保存与恢复说明](docs/pi-manager.md#pi-个人配置方案)。
+
+在仓库根目录运行 `python3 -m unittest discover -s tests -p 'test_pi_*.py' -v` 可检查项目入口、配置方案、恢复和重置。涉及写入和删除的测试只使用临时数据。
+
+## 一键重置 Pi CLI
+
+在仓库根目录运行 `./pi-reset` 只预览，也可在 Pi 里用 `/skill:pi-reset` 核对范围。**保存工作并退出所有 Pi CLI 和 Pi Desktop 后**，在普通终端执行：
+
+```bash
+./pi-reset --apply
+```
+
+这条命令会永久删除当前用户的 `~/.pi/agent/`（含登录凭证、模型、扩展、规则、所有默认会话和内部备份）、`~/.pi-lens/` 和 `~/.local/state/` 中识别出的 Pi 插件备份。先在原目录旁临时保存，核对后销毁，不留恢复副本。重启 Pi 前再跑 `./pi-reset` 可复核。保留 Pi 程序、项目文件、共享 Skill、Pi Desktop 独立数据及环境变量；不撤销远端令牌。
+
+**Pi Desktop 默认也会使用这些登录信息、模型设置和会话。** 只想恢复桌面版偏好时不要运行该命令。如果检测到 `~/.pi/agent/install/` 中的托管安装标记或版本文件，脚本会在删除前停止，保护安装本体。
+
+适用于 Linux 默认目录和 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s tests -p 'test_pi_reset.py' -v`。
 
 ## Codex 配置 Skill
 
@@ -197,7 +234,7 @@ swkit libxcb-cursor0 remove     # 仅显式调用时卸载；若会连带卸载�
 
 ### 全局证据与长期记录规则
 
-[`agent-evidence-setup`](skills/agent-evidence-setup/SKILL.md) 将公共规则合并到 Codex 和 Claude Code 的全局指令，并安装可跨仓库使用的用户级 Skill。公共源与配置脚本均随仓库保存，保留原指令、权限和属主，不修改账号、模型、MCP 或权限设置。
+[`agent-evidence-setup`](skills/agent-evidence-setup/SKILL.md) 是本项目的配置工具。它把公共规则合并到 Codex 和 Claude Code 的全局指令，保留原指令、权限和属主。配置过程不安装用户级 Skill，也不修改账号、模型、MCP 或权限设置。
 
 ```bash
 ./swkit agent-evidence plan
@@ -206,7 +243,7 @@ swkit libxcb-cursor0 remove     # 仅显式调用时卸载；若会连带卸载�
 python3 -m unittest discover -s test -p 'agent_evidence_test.py' -v
 ```
 
-需要 Python 3.11+；支持 `--target codex` / `--target claude`。预览和状态检查不写入、不调用模型；configure 保存私有备份和 HTML/JSON 报告，默认请求浏览器打开，测试可加 `--no-open`。同名规则或 Skill 有定制时保留并报差异，不自动覆盖。仓库外可调用 `$agent-evidence-setup`（Codex）或 `/agent-evidence-setup`（Claude Code），也可直接运行已安装 Skill 的 `scripts/setup.py`。静态匹配、实际加载、行为样例和长期效果须分开验证，见 [验证与恢复](skills/agent-evidence-setup/references/verification.md)。通用 bootstrap 不自动启用此偏好。
+需要 Python 3.11+；支持 `--target codex` / `--target claude`。预览和状态检查不写入、不调用模型；configure 保存私有备份和 HTML/JSON 报告，默认请求浏览器打开，测试可加 `--no-open`。已有同名规则有定制时保留并报差异。在本仓库中调用 `$agent-evidence-setup`（Codex）或 `/agent-evidence-setup`（Claude Code）。仓库外的会话仍使用已配置的全局规则。静态匹配、实际加载、行为样例和长期效果须分开验证，见 [验证与恢复](skills/agent-evidence-setup/references/verification.md)。通用 bootstrap 不自动启用此偏好。
 
 ### 校验脚本
 

@@ -1,7 +1,10 @@
 import importlib.util
+import json
 from pathlib import Path
 import os
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -66,12 +69,63 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(setup.SetupError):
                 setup.merge(raw, b"standard")
 
-    def test_different_skill_prevents_all_instruction_writes(self):
-        dest = self.skills / setup.NAME
-        dest.mkdir(parents=True)
-        (dest / "SKILL.md").write_text("custom")
-        with self.assertRaises(setup.SetupError):
-            self.plan()
+    def test_only_instruction_files_are_planned_and_written(self):
+        expected = {self.codex / "AGENTS.md", self.claude / "CLAUDE.md"}
+        data = self.plan()
+        self.assertEqual(set(data["changes"]), expected)
+        self.assertTrue(all("skill" not in item for item in data["targets"]))
+        run, result = setup.configure(data, self.root / "state", True)
+        self.assertIsNone(result["error"])
+        self.assertEqual({Path(x["path"]) for x in result["files"]}, expected)
+        self.assertIn("Skill 保留在 ubuntu-setup 项目中", (run / "report.html").read_text())
+        self.assertFalse(self.skills.exists())
+        self.assertFalse((self.claude / "skills").exists())
+        self.assertFalse(self.plan()["changes"])
+
+    def test_user_skills_and_personal_files_are_outside_the_plan(self):
+        paths = [self.skills, self.claude / "skills"]
+        for folder in paths:
+            dest = folder / setup.SOURCE.name
+            dest.mkdir(parents=True)
+            (dest / "SKILL.md").write_text("custom")
+            (dest / "personal.md").write_text("user notes")
+        data = self.plan()
+        for path in data["observed"]:
+            self.assertFalse(any(path.is_relative_to(folder) for folder in paths))
+        _, result = setup.configure(data, self.root / "state", True)
+        self.assertIsNone(result["error"])
+        for folder in paths:
+            dest = folder / setup.SOURCE.name
+            self.assertEqual({f.name: f.read_text() for f in dest.iterdir()},
+                             {"SKILL.md": "custom", "personal.md": "user notes"})
+
+    def test_legacy_skills_path_is_ignored_by_the_cli(self):
+        if os.getuid() == 0:
+            self.skipTest("The CLI rejects root execution")
+        env = dict(os.environ, HOME=str(self.root), CODEX_HOME=str(self.codex),
+                   CLAUDE_CONFIG_DIR=str(self.claude), XDG_STATE_HOME=str(self.root / "state"))
+        env.pop("SUDO_USER", None)
+        for operation in ("plan", "configure", "status"):
+            result = subprocess.run(
+                [sys.executable, "-B", str(setup.SOURCE / "scripts/setup.py"), operation,
+                 "--codex-skills-dir", str(self.skills), "--no-open"],
+                cwd=self.root, env=env, capture_output=True, text=True, check=True,
+            )
+            self.assertIn("--codex-skills-dir", result.stderr)
+            plan, _ = json.JSONDecoder().raw_decode(result.stdout)
+            self.assertEqual(len(plan["changes"]), 0 if operation == "status" else 2)
+            self.assertFalse((self.root / ".agents").exists())
+            self.assertFalse(self.skills.exists())
+            self.assertFalse((self.claude / "skills").exists())
+
+    def test_rule_source_drift_prevents_apply(self):
+        rules = self.root / "rules.md"
+        rules.write_bytes(setup.RULES.read_bytes())
+        with patch.object(setup, "RULES", rules):
+            plan = self.plan()
+            rules.write_text("changed after preview")
+            with self.assertRaises(setup.SetupError):
+                setup.configure(plan, self.root / "state", True)
         self.assertFalse(self.codex.exists())
         self.assertFalse(self.claude.exists())
 
@@ -84,16 +138,17 @@ class EvidenceTests(unittest.TestCase):
             setup.configure(data, self.root / "state", True)
         self.assertFalse((self.root / "state").exists())
 
-    def test_interrupted_skill_copy_can_resume_without_overwriting_completed_files(self):
+    def test_interrupted_rule_merge_can_resume_without_overwriting_completed_files(self):
         original_write = setup.atomic_write
-        failed = self.skills / setup.NAME / "assets/evidence-rules.md"
+        failed = self.claude / "CLAUDE.md"
+
         def write(path, raw, metadata=None):
             if path == failed:
-                raise OSError("simulated interrupted copy")
+                raise OSError("simulated interrupted merge")
             return original_write(path, raw, metadata)
         with patch.object(setup, "atomic_write", side_effect=write):
             _, result = setup.configure(self.plan(), self.root / "state", True)
-        self.assertEqual(result["error"], "simulated interrupted copy")
+        self.assertEqual(result["error"], "simulated interrupted merge")
         completed = self.codex / "AGENTS.md"
         before = completed.read_bytes()
         modified = completed.stat().st_mtime_ns
@@ -103,13 +158,12 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(completed.stat().st_mtime_ns, modified)
         self.assertFalse(self.plan()["changes"])
 
-    def test_additional_user_file_is_not_silently_removed(self):
-        setup.configure(self.plan(), self.root / "state", True)
-        extra = self.skills / setup.NAME / "personal.md"
-        extra.write_text("user notes")
-        with self.assertRaises(setup.SetupError):
-            self.plan()
-        self.assertEqual(extra.read_text(), "user notes")
+    def test_single_client_plan_leaves_the_other_client_untouched(self):
+        for client, path in (("codex", self.codex / "AGENTS.md"), ("claude", self.claude / "CLAUDE.md")):
+            with self.subTest(client=client):
+                plan = setup.build_plan(self.codex, self.claude, target=client)
+                self.assertEqual(set(plan["changes"]), {path})
+                self.assertEqual([t["client"] for t in plan["targets"]], [client])
 
     def test_symlink_and_size_limit_block_writes(self):
         self.codex.mkdir()

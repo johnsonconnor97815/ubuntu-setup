@@ -148,8 +148,8 @@ in `/etc/shells`, resolves the real target user — but **the operational discip
 
 For a plugin not in the named set, you can always `add-plugin <git-url>` (no code change). But to
 make a new component **first-class** (a named plugin with the right install/slot, a new prompt, a
-new framework), the script must be extended **in the project repo** — a contributor change, then
-re-deployed with `bootstrap.sh`. Do **not** edit the script on the user's machine at runtime. The
+new framework), the script must be extended **in the project repo** — a contributor change.
+The launcher runs the script from the clone. Do **not** edit it at runtime. The
 how-to (follow the authoring contract in the repo's `CLAUDE.md`):
 
 1. Edit `scripts/zsh.sh` in the project repo. To add a named plugin: add
@@ -166,7 +166,7 @@ how-to (follow the authoring contract in the repo's `CLAUDE.md`):
    Install into user space where possible; the drop-in/`~/.zshrc` are written as the user, never sudo.
 4. **Idempotent & safe:** install only if missing; the drop-in is regenerated wholesale (no in-place
    edits); keep syntax-highlighting last and history-substring-search after it. Test (`bash -n`, then
-   `timeout … zsh -i -c 'exit 0'`), commit in the repo, and re-run `bootstrap.sh` to deploy.
+   `timeout … zsh -i -c 'exit 0'`), commit in the repo, and verify the script from the updated clone.
 
 ## 5. The interactive screen, and the boundary with bootstrap
 

@@ -1,0 +1,24 @@
+[Unit]
+Description=Qwen4-35B-A3B-Unbound v1.2 (Q4_K_M) via llama.cpp
+StartLimitIntervalSec=5min
+StartLimitBurst=8
+
+[Service]
+Type=exec
+WorkingDirectory=%h
+ExecStartPre=/usr/bin/nvidia-smi --query-gpu=index --format=csv,noheader
+ExecStart=%h/.local/bin/llama serve \
+    --model %h/.cache/qwen4-unbound-v1.2/Q4_K_M/Qwen4-35B-A3B-Unbound-Q4_K_M-00001-of-00002.gguf \
+    --shard %h/.cache/qwen4-unbound-v1.2/Q4_K_M/Qwen4-35B-A3B-Unbound-Q4_K_M-00002-of-00002.gguf \
+    --host 127.0.0.1 --port 8081 --ctx-size 65536 --parallel 1 \
+    --gpu-layers 34 --no-mmproj --override-tensor per_layer_token_embd=CPU \
+    --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Restart=on-failure
+RestartSec=20s
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=default.target

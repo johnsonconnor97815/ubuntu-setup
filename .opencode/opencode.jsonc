@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Re-enable Ubuntu host-admin skills only inside the ubuntu-setup repository
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "agent-evidence-setup",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "claude-extensions",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "ubuntu-inspect",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "ubuntu-install",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "ubuntu-update-review",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "zsh-setup",
+      "effect": "allow"
+    }
+  ]
+}

@@ -75,15 +75,19 @@ add checks existence first, every remove checks first; re-running converges. `in
 - **`plugin-enable <name>`** / **`plugin-disable <name>`** — toggle a plugin **without uninstalling**
   it. Use disable to reclaim context-window tokens from a plugin you're not using right now.
 
-**Skills** (`~/.claude/skills/<name>/`)
+**User-level skills** (`~/.claude/skills/<name>/`)
+
+Use these commands only for a requested user-wide installation or removal. Keep this
+repository's bundled skills in the project. Claude Code reads them from `.claude/skills/`.
+
 - **`skill-install <curated-name>`** — install a curated skill (from `anthropics/skills`):
   `pdf`, `docx`, `pptx`, `frontend-design`, `mcp-builder`.
 - **`skill-install <git-url> [name] [subdir]`** — install any single-skill repo (or a `subdir`
   of a multi-skill repo — the dir that contains `SKILL.md`). A repo with many skills under
   `skills/*/` is better added as a **plugin marketplace** instead.
 - **`skill-remove <name>`** — remove a skill (a tar backup is saved to `~/.cache/ubuntu-setup/`
-  first). **Kit-managed skills** (`ubuntu-install`, `zsh-setup`, `claude-extensions`) are protected
-  and cannot be removed through this manager.
+  first). The manager protects the legacy names `ubuntu-install`, `zsh-setup`, and
+  `claude-extensions` from removal. Inspect any remaining user copies before migration.
 
 **Default editor** (`~/.claude/settings.json` `env` `EDITOR`/`VISUAL`)
 - **`set-editor <curated-name>`** — set Claude's **external editor** (the `Ctrl+G` "edit the prompt"
@@ -162,7 +166,7 @@ ubuntu-install §5. These actions are user-space and need no sudo; say so.
 You can always add an arbitrary server/marketplace/skill without a code change (`mcp-add … -- …`,
 `marketplace-add <repo>`, `skill-install <git-url>`). To make one **first-class** (a curated
 quick-add shown in the UI), the script must be extended **in the project repo** — a contributor
-change, then re-deployed with `bootstrap.sh`. Do **not** edit it on the user's machine at runtime.
+change. The launcher uses the script in the clone. Do **not** edit it at runtime.
 The how-to (follow the authoring contract in the repo's `CLAUDE.md`):
 
 1. Edit `scripts/claude.sh` in the project repo:
@@ -179,7 +183,7 @@ The how-to (follow the authoring contract in the repo's `CLAUDE.md`):
    never an op.
 3. **Idempotent & safe:** check existence before add/remove; keep it user-space. Test (`bash -n`,
    `shellcheck -x --source-path=SCRIPTDIR`, `claude.sh status`, `claude.sh ui` on a no-TTY shell must
-   print guidance and exit 0), then run for real with confirmation. Commit in the repo, then re-run `bootstrap.sh` to deploy.
+   print guidance and exit 0), then run for real with confirmation. Verify the updated script from the clone.
 
 ## 5. The interactive screen, and the boundary with bootstrap
 

@@ -52,7 +52,7 @@ readonly _CLAUDE_MKT_CURATED="anthropics/claude-plugins-official anthropics/skil
 readonly _CLAUDE_PLUGIN_CURATED_KEYS="andrej-karpathy-skills"
 # Curated standalone skills, taken from the official anthropics/skills repo (subdir skills/<n>).
 readonly _CLAUDE_SKILL_CURATED_KEYS="pdf docx pptx frontend-design mcp-builder"
-# Skills the kit itself deploys to ~/.claude/skills — never let this manager delete them.
+# Keep legacy user copies protected. Current project skills live in the repository.
 readonly _CLAUDE_SKILL_PROTECTED="ubuntu-install zsh-setup claude-extensions"
 # Curated editors for the "default editor" axis. Claude Code's external editor (Ctrl+G)
 # reads the standard $EDITOR/$VISUAL; this axis writes them into ~/.claude/settings.json's
@@ -115,7 +115,7 @@ CLAUDE_I18N[en:prompt_skill_url]="skill git URL"
 CLAUDE_I18N[en:prompt_skill_name]="name (blank = derive)"
 CLAUDE_I18N[en:prompt_skill_subdir]="subdir (blank = repo root)"
 CLAUDE_I18N[en:skill_title]="Skill '{X}'"
-CLAUDE_I18N[en:skill_protected]="This skill is deployed by the ubuntu-setup kit and is protected here."
+CLAUDE_I18N[en:skill_protected]="This name is reserved for a legacy ubuntu-setup skill. Check the user copy before removing it."
 # Curated catalog one-line descriptions (names stay untranslated; only the gloss is localized)
 CLAUDE_I18N[en:mcp_desc:sequential-thinking]="Structured step-by-step reasoning"
 CLAUDE_I18N[en:mcp_desc:filesystem]="Read/write files under your home"
@@ -198,7 +198,7 @@ CLAUDE_I18N[zh:prompt_skill_url]="skill 的 git URL"
 CLAUDE_I18N[zh:prompt_skill_name]="名称(留空=自动推导)"
 CLAUDE_I18N[zh:prompt_skill_subdir]="子目录(留空=仓库根)"
 CLAUDE_I18N[zh:skill_title]="Skill '{X}'"
-CLAUDE_I18N[zh:skill_protected]="此 skill 由 ubuntu-setup kit 部署,在此受保护。"
+CLAUDE_I18N[zh:skill_protected]="此名称受旧版 ubuntu-setup 保护。请先核对用户目录中的副本。"
 CLAUDE_I18N[zh:mcp_desc:sequential-thinking]="结构化的逐步推理"
 CLAUDE_I18N[zh:mcp_desc:filesystem]="读写你 home 下的文件"
 CLAUDE_I18N[zh:mcp_desc:memory]="持久化的知识图谱记忆"
@@ -280,7 +280,7 @@ CLAUDE_I18N[ja:prompt_skill_url]="skill の git URL"
 CLAUDE_I18N[ja:prompt_skill_name]="名前(空=自動導出)"
 CLAUDE_I18N[ja:prompt_skill_subdir]="サブディレクトリ(空=リポジトリのルート)"
 CLAUDE_I18N[ja:skill_title]="Skill '{X}'"
-CLAUDE_I18N[ja:skill_protected]="この skill は ubuntu-setup kit によって配置され、ここでは保護されています。"
+CLAUDE_I18N[ja:skill_protected]="旧版の ubuntu-setup で使用した名前です。削除前にユーザー用のコピーを確認してください。"
 CLAUDE_I18N[ja:mcp_desc:sequential-thinking]="構造化された段階的な推論"
 CLAUDE_I18N[ja:mcp_desc:filesystem]="ホーム配下のファイルを読み書き"
 CLAUDE_I18N[ja:mcp_desc:memory]="永続的なナレッジグラフのメモリ"
@@ -825,8 +825,8 @@ do_skill_remove() {
   local name="${1:-}"
   [[ -n "$name" ]] || { log_err "Usage: claude skill-remove <name>"; return 2; }
   if _claude_skill_protected "$name"; then
-    log_err "'$name' is a kit-managed skill (deployed by ubuntu-setup) — refusing to remove it here."
-    log_err "Remove it through the kit instead if you really mean to."
+    log_err "'$name' matches a protected legacy ubuntu-setup name."
+    log_err "Check the user copy against the project source and back it up before moving it."
     return 2
   fi
   local dest="$_CSKILLS/$name"
@@ -1458,7 +1458,7 @@ Skills (~/.claude/skills/<name>/):
   skill-install <curated-name>    Install a curated skill. Curated:
                                     $_CLAUDE_SKILL_CURATED_KEYS
   skill-install <git-url> [name] [subdir]   Install any single-skill repo (or a subdir of a
-                                  multi-skill repo). Kit-managed skills are protected.
+                                  multi-skill repo). Legacy kit skill names are protected.
   skill-remove <name>             Remove a skill (a tar backup is saved first).
 
 Default editor (~/.claude/settings.json env EDITOR/VISUAL — Claude's Ctrl+G editor):

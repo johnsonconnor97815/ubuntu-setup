@@ -2,7 +2,7 @@
 
 状态：开发应遵守的设计约定。`0.13.0` 已提供 Python 命令行程序、JSON 报告、独立检测规则、能力目录、通用 Agent 检查 Skill、公共接口约定、改进记录命令和双模型磁盘清理报告命令；MCP 接入、自动整理与自动采用、通用系统维护执行仍未实现。当前可用范围以 [检查原型](prototype.md)、[磁盘清理](disk-cleanup.md) 和 [检测规则](detection-rules.md) 为准。
 
-本文补充 [工作流](workflow.md)，不改变系统与驱动维护优先的顺序。兼容性、权限、恢复及验证规则仍统一维护在 [AGENTS.md](../AGENTS.md)。
+本文补充 [工作流](workflow.md)，不改变系统与驱动维护优先的顺序。兼容性、权限、恢复及验证规则仍统一维护在 [AGENTS.md](../AGENTS.md) 与 [系统变更与验证细则](system-change-policy.md)。
 
 ## 当前如何获取信息
 
@@ -26,7 +26,7 @@ Agent 通过本地命令执行工具调用：
 
 当前 `inspect` 一次完成这些步骤。采集范围和规则以受版本管理的 Python 代码维护，各规则有独立版本，可通过 `capabilities` 查询用途、输入和限制。JSON 是便于程序读取的结构化文本；宿主仍须按 `agent_interface` 和 Skill 处理退出码、失败与未知，不能只看命令成功。
 
-`capabilities --format json` 的 `agent_interface` 是宿主接入的公共约定，包含工作目录、运行时预检、能力查询、离线与联网检查命令、退出码含义、未知和等待结果的处理规则，以及只读授权边界。通用入口维护在 [`skills/ubuntu-inspect/SKILL.md`](../skills/ubuntu-inspect/SKILL.md)，Codex 通过仓库内 `.agents/skills/` 发现，Claude Code 用户级副本由 `bootstrap.sh` 部署；更新复核继续使用 [`skills/ubuntu-update-review/SKILL.md`](../skills/ubuntu-update-review/SKILL.md)。
+`capabilities --format json` 的 `agent_interface` 是宿主接入的公共约定，包含工作目录、运行时预检、能力查询、离线与联网检查命令、退出码含义、未知和等待结果的处理规则，以及只读授权边界。通用入口维护在 [`skills/ubuntu-inspect/SKILL.md`](../skills/ubuntu-inspect/SKILL.md)，Codex 和 Claude Code 分别通过仓库内的 `.agents/skills/` 和 `.claude/skills/` 相对软链读取同一份源文件。更新复核继续使用 [`skills/ubuntu-update-review/SKILL.md`](../skills/ubuntu-update-review/SKILL.md)。
 
 退出码 `0` 只表示报告保存完成。Agent 必须读取具体检查结果、依据和未知项，不能据此宣布系统稳定。当前异常退出主要通过退出码及标准错误文本报告；统一的结构化错误格式也尚未实现。
 

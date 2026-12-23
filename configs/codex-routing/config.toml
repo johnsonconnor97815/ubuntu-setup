@@ -9,6 +9,11 @@ multi_agent_v2 = true
 enabled = true
 default_subagent_model = "gpt-6.1-sol"
 default_subagent_reasoning_effort = "xhigh"
-max_concurrent_threads_per_session = 3
+# Upper limit on concurrent subagents per session, excluding the main agent.
+max_concurrent_threads_per_session = 128
 # V2 does not provide a verified hard depth boundary; leaf duties are behavioral.
 max_depth = 2
+
+# Keep the Gemini delegation plugin disabled in Codex.
+[plugins."antigravity-mcp@pymodel-antigravity-mcp"]
+enabled = false

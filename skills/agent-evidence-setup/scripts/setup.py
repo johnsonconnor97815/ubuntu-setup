@@ -1,4 +1,4 @@
-"""Merge the shared evidence rules and install a self-contained user Skill."""
+"""Merge global evidence rules without installing the project Skill in user directories."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +16,7 @@ import tempfile
 import tomllib
 
 SOURCE = Path(__file__).resolve().parents[1]
-NAME = "agent-evidence-setup"
+RULES = SOURCE / "assets/evidence-rules.md"
 START = b"<!-- ubuntu-setup:agent-evidence:start -->"
 END = b"<!-- ubuntu-setup:agent-evidence:end -->"
 TITLE = "## 证据、任务理解与长期记录"
@@ -66,22 +66,16 @@ def merge(raw, rules):
     return raw + sep + block
 
 
-def source_files():
-    files = {}
-    for path in sorted(SOURCE.rglob("*")):
-        if "__pycache__" in path.parts or path.suffix == ".pyc":
-            continue
-        if path.is_symlink():
-            raise SetupError("Skill 源文件含软链，无法生成独立副本。")
-        if path.is_file():
-            files[path.relative_to(SOURCE)] = path.read_bytes()
-    return files
+def read_rules():
+    if RULES.is_symlink() or RULES.parent.is_symlink():
+        raise SetupError("规则源文件路径含软链，请先核对实际位置。")
+    return RULES.read_bytes()
 
 
-def build_plan(codex_home, claude_home, codex_skills, target="both"):
-    rules = (SOURCE / "assets/evidence-rules.md").read_bytes()
-    observed, candidates, targets, trees = {}, {}, [], {}
-    source_snapshot = source_files()
+def build_plan(codex_home, claude_home, codex_skills=None, target="both"):
+    """Keep the old directory argument compatible without accessing user Skills."""
+    rules = read_rules()
+    observed, candidates, targets = {}, {}, []
 
     def observe(path):
         if path not in observed:
@@ -110,48 +104,18 @@ def build_plan(codex_home, claude_home, codex_skills, target="both"):
         if not isinstance(cap, int) or isinstance(cap, bool) or len(candidate) > cap:
             raise SetupError(f"全局规则超过已检查的大小限制：{path}")
         candidates[path] = candidate
-        dest = (codex_skills if client == "codex" else home / "skills") / NAME
-        check_path(dest)
-        expected = source_snapshot
-        existing = set()
-        if dest.exists():
-            if not dest.is_dir():
-                raise SetupError(f"同名 Skill 不是目录：{dest}")
-            for item in dest.rglob("*"):
-                if "__pycache__" in item.parts or item.suffix == ".pyc":
-                    continue
-                check_path(item)
-                if item.is_file():
-                    existing.add(item.relative_to(dest))
-            if not existing <= set(expected):
-                raise SetupError(f"已有同名 Skill 包含额外文件，未覆盖：{dest}")
-        trees[dest] = existing if dest.exists() else None
-        for relative, content in expected.items():
-            item = dest / relative
-            before = observe(item)
-            if before is not None and before != content:
-                raise SetupError(f"已有 Skill 文件与源文件不同，未覆盖：{item}")
-            candidates[item] = content
-        targets.append({"client": client, "instructions": str(path), "skill": str(dest),
+        targets.append({"client": client, "instructions": str(path),
                         "instruction_bytes": len(candidate), "instruction_lines": len(candidate.splitlines())})
     changes = {p: b for p, b in candidates.items() if b != observed[p]}
-    return {"observed": observed, "changes": changes, "trees": trees,
-            "targets": targets, "rules_sha256": digest(rules), "source_snapshot": source_snapshot}
+    return {"observed": observed, "changes": changes, "targets": targets, "rules_sha256": digest(rules)}
 
 
 def recheck(plan):
-    if source_files() != plan["source_snapshot"]:
-        raise SetupError("预览后 Skill 源文件发生变化，请重新预览。")
+    if digest(read_rules()) != plan["rules_sha256"]:
+        raise SetupError("预览后规则源文件发生变化，请重新预览。")
     for path, before in plan["observed"].items():
         if read_file(path) != before:
             raise SetupError(f"预览后文件发生变化，停止写入：{path}")
-    for root, before in plan["trees"].items():
-        check_path(root)
-        now = None if not root.exists() else {
-            p.relative_to(root) for p in root.rglob("*")
-            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"}
-        if now != before:
-            raise SetupError(f"预览后 Skill 文件集合发生变化：{root}")
 
 
 def atomic_write(path, raw, metadata=None):
@@ -186,11 +150,11 @@ def write_report(run, record):
 <style>body{{max-width:1100px;margin:32px auto;padding:0 20px;font-family:system-ui;line-height:1.7}}table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #ccc;padding:8px;text-align:left}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}</style>
 <h1>证据与长期记录规则配置报告</h1><p>{esc(record['time'])}</p>
 <h2>结论与重点问题</h2><p>{esc(result)}</p><p>{LIMIT}</p>
-<h2>用户待办与 Agent 后续建议</h2><p>由 Agent 在新会话核对规则和 Skill 加载，检查项目覆盖及有限行为样例。脚本不判断其他章节的语义冲突。失败时保留已完成项，根据当前内容补查，不直接覆盖备份。</p>
+<h2>用户待办与 Agent 后续建议</h2><p>由 Agent 在新会话核对全局规则加载，并在 ubuntu-setup 项目内单独检查 Skill。脚本不判断其他章节的语义冲突。失败时保留已完成项，根据当前内容补查，不直接覆盖备份。</p>
 <h2>完整结果总表</h2><table><tr><th>路径</th><th>状态</th></tr>{rows or '<tr><td>全部目标</td><td>匹配，无改写</td></tr>'}</table>
-<h2>检查范围与电脑信息</h2><p>{esc(sys.platform)} · 当前用户指令与本 Skill 副本。客户端加载、长期行为、后台摘要均未由本脚本验证。</p><pre>{esc(json.dumps(record['targets'], ensure_ascii=False, indent=2))}</pre>
-<h2>前后变化</h2><p>保留既有指令，仅追加受管规则及缺少的 Skill 文件。配置、账号、模型、权限及 MCP 保持原状。写前备份、写后按内容核对；匹配文件不改写。</p>
-<h2>依据附录</h2><details><summary>公共规则</summary><pre>{esc((SOURCE / 'assets/evidence-rules.md').read_text())}</pre></details>
+<h2>检查范围与电脑信息</h2><p>{esc(sys.platform)} · 当前用户的全局指令。客户端加载、长期行为、后台摘要均未由本脚本验证。</p><pre>{esc(json.dumps(record['targets'], ensure_ascii=False, indent=2))}</pre>
+<h2>前后变化</h2><p>保留既有指令，仅补充缺少的受管规则。Skill 保留在 ubuntu-setup 项目中，不修改用户级 Skill 目录。配置、账号、模型、权限及 MCP 保持原状。写前备份、写后按内容核对；匹配文件不改写。</p>
+<h2>依据附录</h2><details><summary>公共规则</summary><pre>{esc(RULES.read_text())}</pre></details>
 <p>恢复：先比较 manifest.json 中 after_sha256 与当前文件。存在后续修改时，人工合并撤回本次区段；不得整份覆盖。没有后续修改时可按 before/ 恢复原文件、原权限与属主，仅移除清单明确记录的新增文件。</p>
 <p><a href="report.json">JSON 报告</a> · <a href="manifest.json">备份和变更清单</a></p></html>"""
     atomic_write(run / "report.html", text.encode())
@@ -259,14 +223,16 @@ def main():
     parser.add_argument("--target", choices=["codex", "claude", "both"], default="both")
     parser.add_argument("--codex-home", type=Path, default=Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"))
     parser.add_argument("--claude-home", type=Path, default=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"))
-    parser.add_argument("--codex-skills-dir", type=Path, default=Path.home() / ".agents/skills")
+    parser.add_argument("--codex-skills-dir", type=Path, help="旧版兼容参数，已不再安装用户级 Skill。")
     parser.add_argument("--state-dir", type=Path, default=Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ubuntu-setup/agent-evidence")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
     try:
         if os.environ.get("SUDO_USER") or os.getuid() == 0:
             raise SetupError("请以目标普通用户运行，不要用 sudo 包裹。")
-        plan = build_plan(args.codex_home, args.claude_home, args.codex_skills_dir, args.target)
+        if args.codex_skills_dir is not None:
+            print("--codex-skills-dir 已忽略，Skill 只在 ubuntu-setup 项目中提供。", file=sys.stderr)
+        plan = build_plan(args.codex_home, args.claude_home, target=args.target)
         print(json.dumps({"targets": plan["targets"], "rules_sha256": plan["rules_sha256"],
                           "changes": [str(p) for p in plan["changes"]],
                           "semantic_conflicts": "requires_agent_review", "loading": "not_checked"}, ensure_ascii=False, indent=2))
