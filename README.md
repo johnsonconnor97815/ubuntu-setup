@@ -172,7 +172,19 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
 
-用 [`$codex-sync`](skills/codex-sync/SKILL.md) 在本机和[仓库方案](configs/codex-manager/profile.json)之间同步指定的个人偏好。方案初始为空，不含账号、密钥和会话。
+### 换机恢复 Codex 个人配置
+
+在有 `codex-manager` 的 `dev` 分支打开受信任的项目，新建 Codex 会话。
+
+> 帮我恢复 Codex 个人配置。
+
+接着告诉它使用哪个 GitHub 私人仓库，给出仓库地址或 `OWNER/NAME` 即可。也可一次说完。不需要手动克隆个人配置仓库、输入命令或单独指定 Gemini。需要的是[完整快照格式](docs/codex-manager.md#从-github-完整恢复)，不要发送令牌。
+
+`codex-manager` 按 [`codex-sync`](skills/codex-sync/SKILL.md) 核对来源、预览并备份，恢复个人偏好、同名指令、Agent、Skill 和 Gemini 派工工具，启用 Antigravity MCP。主会话再发起一次使用 Gemini 额度的合成任务并检查文件结果。仅想看差异时说「只预览，不恢复」。账号登录和项目授权留在新电脑上完成。
+
+### 只同步本仓库的偏好
+
+也能用 [`$codex-sync`](skills/codex-sync/SKILL.md) 在本机和[仓库方案](configs/codex-manager/profile.json)之间同步选定的字段，不会启用插件。
 
 - 「`$codex-sync` 比较这台机器和仓库方案」只列差异，不写入。
 - 「把当前 Codex 默认模型和推理强度保存到仓库方案」只更新方案，不提交或推送。
@@ -186,7 +198,7 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 | Skill | 用途 | 使用入口 |
 | --- | --- | --- |
-| [`codex-sync`](skills/codex-sync/SKILL.md) | 比较、保存或恢复个人偏好 | `$codex-sync`，未指定方向时只比较 |
+| [`codex-sync`](skills/codex-sync/SKILL.md) | 从指定 GitHub 私人仓库完整恢复，或按字段同步个人偏好 | 「帮我恢复 Codex 个人配置」或 `$codex-sync`，未指定方向时只比较 |
 | [`codex-research-setup`](skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
 | [`codex-response-setup`](skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
 | [`codex-terminal-setup`](skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |

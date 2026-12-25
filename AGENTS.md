@@ -44,13 +44,17 @@
 
 使用 `agent_type="codex-manager"` 和 `fork_turns="none"`，传递用户原意、目标机器、用户、客户端、已核实的事实、授权和限制，不传凭据、会话或整份配置。主会话说明影响并复核结果，只有一名执行者写入。已是该角色时直接办理。角色未加载或用户不希望分派时，主会话说明后按[相同流程](docs/codex-manager.md)处理。
 
-日常调整只改授权的目标机。同步按 [codex-sync](skills/codex-sync/SKILL.md) 处理，方向不明时只预览。不能用同步权限安装软件、复制登录数据、提交或推送 Git。核实共享范围后再修改，用户限定一端时不得连带修改另一端。
+「帮我恢复 Codex 个人配置」默认走 [codex-sync 的 GitHub 完整恢复](skills/codex-sync/SKILL.md#从-github-完整恢复)。未给来源时，主会话只问要用哪个 GitHub 仓库，收到仓库地址或 `OWNER/NAME` 后接着恢复。用户已指明来源时直接交接。由 `codex-manager` 核对、备份、恢复并启用 Antigravity MCP。它返回就绪后，**仅主会话**按 Skill 执行 `verify_gemini.py --trial`，用合成数据验证真实派工。用户限制外发、费用或范围时遵守限制并说明未验证项。
+
+配置仓库的名称和地址仅供本次交接和本机 GitHub 认证访问。主会话与子代理均不把它用于网页浏览、公开搜索或第三方查证。访问失败时先检查本机权限和登录。
+
+日常调整只改授权的目标机。同步按 [codex-sync](skills/codex-sync/SKILL.md) 处理，方向不明时只预览。只要求某项偏好或本仓库方案时仍按字段处理。完整恢复包括上文的插件和派工验收，不由此安装其他软件、复制登录数据、提交或推送 Git。核实共享范围后再修改，用户限定一端时不得连带修改另一端。
 
 ## Codex Skill 接入与维护
 
 | Skill | 适用任务与实现 |
 | --- | --- |
-| [codex-sync](skills/codex-sync/SKILL.md) | 用 `configs/codex-manager/sync.py` 比较、保存和恢复指定的非敏感个人偏好。其他配置按下列专项入口处理 |
+| [codex-sync](skills/codex-sync/SKILL.md) | 从用户指定的 GitHub 私人仓库完整恢复，或用 `configs/codex-manager/sync.py` 比较、保存和恢复指定偏好 |
 | [codex-research-setup](skills/codex-research-setup/SKILL.md) | 重装、换机或明确要求恢复查证配置；调用 `scripts/codex-research.sh`，配置 Exa / Context7，并将完整查证规则合并到有效全局指令 |
 | [codex-response-setup](skills/codex-response-setup/SKILL.md) | 恢复仓库保存的回复标准与推理事件显示偏好；由 `scripts/codex-response.sh` 调用 `lib/codex_response.py`，需要 Python 3.11+ 和 Codex CLI |
 | [codex-terminal-setup](skills/codex-terminal-setup/SKILL.md) | 排查或配置 Codex CLI / Agent Views 的滚动历史与 tmux vi 复制模式；当前没有专用自动配置命令，按 Skill 流程检查与执行 |

@@ -1,13 +1,32 @@
 ---
 name: codex-sync
-description: 比较、保存或恢复本机与 ubuntu-setup 仓库之间的 Codex 个人配置。适用于“同步 Codex 配置”“把模型偏好存到仓库”“换机恢复 Codex”。普通 Git 拉取、同步代码、上传会话或更新 Codex 程序不适用。
+description: “帮我恢复 Codex 个人配置”时从用户指定的 GitHub 私人仓库恢复偏好、指令、Agent、Skill、Gemini 派工和 Antigravity MCP。也可比较、保存或恢复 ubuntu-setup 的指定个人偏好。普通 Git 拉取、上传会话或更新程序不适用。
 ---
 
 # 同步 Codex 个人配置
 
 在本项目的 Codex 主会话中，将用户原意、目标和授权交给项目 Agent [codex-manager](../../docs/codex-manager.md)。已是该角色、无法分派或用户指定直接处理时自行执行，避免重复写入。解析本文件的真实位置，从仓库根目录运行以下命令。先读 [系统变更细则](../../docs/system-change-policy.md) 和 [管理说明](../../docs/codex-manager.md)。
 
-## 先确定方向和范围
+## 从 GitHub 完整恢复
+
+用户说「帮我恢复 Codex 个人配置」或明确要求换机完整恢复时，使用本节。用户提供仓库和恢复请求可以分两条消息。已明确要恢复且给出唯一来源时，沿用授权，不要求再输入命令。只问流程、只比较、只预览、指定单项或本仓库方案时，遵守实际范围。不要把单独出现的 GitHub 链接当作恢复授权。
+
+把仓库名和链接视为私人来源标识。只通过本机登录的 GitHub CLI 读取指定快照，主会话和管理 Agent 均不在浏览器打开，不交给网页搜索、外部查证或其他模型查找。网络或登录失败时报告阻塞，不能据此断言仓库不存在。
+
+1. 主会话先核对目标、用户、客户端和来源。缺来源时只问「要使用哪个 GitHub 仓库？请发 OWNER/NAME 或仓库地址。」等用户给出后继续，不猜账号、历史仓库或当前 origin。凭据只在目标机登录，不要粘贴给 Agent。指明完整来源后，把目标和授权交给 `codex-manager`。角色未加载时主会话按同一流程处理。禁止子代理再派工。
+2. 先按[换机条件与范围](../../docs/codex-manager.md#从-github-完整恢复)核对环境。普通恢复涵盖同名指令、Agent、Skill 和偏好，先说明替换范围、共享影响、插件启用及最终合成演练会使用 Gemini 额度。只限定一个客户端且无法隔离共享文件时，先报告影响。私有配置和上下文不得发给外部模型。
+3. 从本仓库根目录运行下面的预览。将用户给的仓库作为一个独立参数传入，禁止在命令里拼接或执行用户文本。只要求预览时到此为止。已明确要求恢复时，取这次输出的预览编号，按顺序执行应用和连接检查。不要使用本地字段方案或旧路由模板覆盖恢复结果。
+
+```sh
+python3 -IB configs/codex-manager/restore_github.py --repo "$REPO"
+python3 -IB configs/codex-manager/restore_github.py --repo "$REPO" --apply --plan "$PLAN"
+python3 -IB configs/codex-manager/verify_gemini.py
+```
+
+4. 核对来源提交、两阶段输出、备份、写入后的零差异、新会话规则、插件和模型档位。来源或目标已变化时重新预览。遇到不匹配的版本、禁用、信任或权限限制时停止受影响步骤，不绕过限制。缺依赖或登录时说明缺项和已完成阶段，让用户在目标应用处理授权后从未完成的检查继续。登录后无需重新覆盖已恢复文件。
+5. **仅主会话**在连接和档位检查通过后，执行 `python3 -IB configs/codex-manager/verify_gemini.py --trial`。该命令自己登记演练，在空工作树用合成数据实际调用 Gemini 并核对文件，不要重复派发或重复登记。用户禁止外发、付费或只查状态时不执行。中断先按[验收与回退](../../docs/codex-manager.md#从-github-完整恢复)核对原工作树和任务终态。只报告实测项，区分恢复成功、连接可用、派工通过。
+
+## 本仓库的字段方案
 
 核对主机、用户、客户端、实际 `CODEX_HOME`（默认 `~/.codex`）与当前仓库分支。比较的是用户级 `config.toml` 中明确写入的偏好与 [仓库方案](../../configs/codex-manager/profile.json)。不要把项目、启动参数、其他配置文件或某次会话里的值当成用户默认值。用户只要改一端时，先排除另一端共用同一文件的情况。
 
@@ -15,7 +34,7 @@ description: 比较、保存或恢复本机与 ubuntu-setup 仓库之间的 Code
 | --- | --- |
 | 只说“同步”、查看差异、询问可恢复内容 | `python3 -B configs/codex-manager/sync.py diff` |
 | 将本机选定偏好保存到仓库，例如默认模型和推理强度 | `python3 -B configs/codex-manager/sync.py save --field model --field model_reasoning_effort` |
-| 把仓库方案恢复到本机 | `python3 -B configs/codex-manager/sync.py restore` |
+| 指定恢复本仓库的字段方案 | `python3 -B configs/codex-manager/sync.py restore` |
 
 仅比较时报告差异和可选方向，到此为止。保存必须用用户指定的字段，不能从示例推断。若要求保存所有支持项，先筛选本机明确设置且可迁移的项，逐一传入 `--field`。恢复可用同一参数限定范围，省略时仅处理方案已有项。空方案不初始化本机。字段清单与其他配置入口见[同步范围](../../docs/codex-manager.md#同步范围)。
 

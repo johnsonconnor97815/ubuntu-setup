@@ -14,9 +14,36 @@
 
 日常设置只改用户指定的位置。未限定一端且已核实两端共用该设置时，先说明影响，再备份并修改一次，分别验证两端。仅指定一端时优先使用该端独立设置，无法隔离就先报告。用户只要求本机调整时，不更新仓库方案。
 
+## 从 GitHub 完整恢复
+
+在受信任的 `ubuntu-setup` 项目根目录用包含本功能的 `dev` 分支新开 Codex 会话。说「帮我恢复 Codex 个人配置」，再给出个人配置仓库的 GitHub 地址或 `OWNER/NAME`。同一条消息已经指定来源时直接使用。缺少来源只询问仓库，不从项目的远端或历史记录猜测。主会话将已明确的来源和目标交给 `codex-manager`，执行顺序见 [codex-sync](../skills/codex-sync/SKILL.md#从-github-完整恢复)。
+
+### 换机前提
+
+- 在目标机准备 Python 3.11+（包括 `/usr/bin/python3`）、Git（支持 `git worktree add --orphan`）、[GitHub CLI](https://cli.github.com/manual/gh_api)、[Codex](https://developers.openai.com/codex/cli/)（支持插件和本地 app-server）、Node.js 20+ 和 [Antigravity CLI](https://antigravity.google/docs/getting-started/)（`agy`）。需要访问 GitHub 和上游插件归档。已有完整的本地插件副本时可以复用。
+- 在新电脑上用有读取权限的账号登录 GitHub CLI，分别登录 Codex 与 Antigravity。遇到登录、项目未受信任或缺依赖时指出具体阻塞。登录由用户操作，授权后复查并接着做。不要复制别的机器的登录、令牌、项目授权、插件缓存、会话或统计。
+- 完整恢复会在目标用户的 `CODEX_HOME`（默认 `~/.codex`）合并普通偏好，备份后替换同名全局指令、Agent、Skill 和用户工具。用户级 Skill 在 `~/.agents/skills`，派工工具在 `~/.local/bin`。保留其他资源、已有凭据和项目授权。配置的排版及注释可能变化。目标机有有效 `AGENTS.override.md`、禁用插件、同名服务或版本冲突时先处理冲突，不强行覆盖。
+
+### 快照和执行
+
+[恢复入口](../configs/codex-manager/restore_github.py) 使用 [GitHub 提交列表](https://docs.github.com/en/rest/commits/commits#list-commits)确定默认分支当前提交，再按完整提交号获取[只读 ZIP 归档](https://docs.github.com/en/rest/repos/contents#download-a-repository-archive-zip)。只接受名称匹配的私人仓库。检查提交号、文件路径、大小、类型和清单。只在本机临时目录使用通过核对的安装模块和快照，不执行下载仓库里的其他脚本或指令。公开项目不保存私人仓库名、个人偏好副本或登录数据。
+
+支持配套的 v1 完整快照。仓库根目录需要 `sync.py`、`antigravity.py`、`agy_source.py`，以及 `profile/` 中的 `manifest.json`、`config.toml`、`service-setup.json`、`antigravity.json`、全局指令、路由 Agent 和两个派工工具。清单的 `sha256` 覆盖除清单本身之外的快照文件。安装模块、可执行工具和插件配方还需匹配本地 `PINS`。每组按列出的文件顺序拼接各自 SHA-256 的原始摘要，再对拼接结果取 SHA-256。单独更新偏好、指令和 Skill 后按正常流程更新清单即可。升级执行代码或插件配方时，维护者先审阅和隔离验证，再更新对应版本摘要，不直接采信远端给出的新值。
+
+1. 预览时核对两个阶段。预览编号绑定仓库、提交、当前用户、目标目录与同名文件状态。它用于复查差异，不代替用户授权。应用时重新获取同一来源，预览失效就重新查看差异。
+2. 已要求完整恢复时，先应用普通恢复，再应用 `antigravity`，最后复核零差异。后者用目标机解析的路径安装并启用 Antigravity MCP 2.14.2，保留沙箱和权限检查。不要再运行本仓库的字段恢复，也不要套用旧的停用 Gemini 模板。清单中的其他服务不会自动安装。
+3. [运行检查](../configs/codex-manager/verify_gemini.py)分别核对独立 CLI 和桌面版内置引擎（已安装时）的启动配置、新会话规则、插件及两项 Skill，并通过 `agy_status` 核实连接和 Gemini 4 Neon 的 low、medium、high、xhigh 档位。内置引擎通过不代表已打开的桌面窗口已经刷新。只检查连接时不启动模型任务。
+4. `codex-manager` 返回主会话。主会话在允许外发和使用额度的范围内执行 `--trial`，使用已登记的空 Git 工作树和合成输入，验证 medium 档的真实派工、终态和文件结果。演练由命令登记，失败时最多续接原会话一次。它不提交用户项目文件，不执行模型生成的代码。若要求不调用外部模型，只报告实际完成的检查。
+
+### 中断与回退
+
+每个有变更的阶段分别备份到 `~/.local/state/codex-config-sync/<时间>/`，以输出为准。只在本机保留备份。普通恢复成功但插件阶段失败时，说明已完成的部分，排除原因后重新预览，已匹配的文件不会重复写入。恢复完成后如只差登录或信任，解决后从连接检查恢复，不重写配置。
+
+演练异常时保留工作树和登记编号。进入该工作树使用 `~/.local/bin/codex-antigravity list_runs` 和 `~/.local/bin/codex-antigravity get_run RUN_ID` 核对原任务，再查文件。未确认写入停止时不重复派发、不移除工作树。回退前核对各次备份的 `manifest.json` 及写入后摘要，按相反顺序还原仍匹配的文件。只清理本次新增且未被修改的内容，保留后续编辑和其他插件。
+
 ## 同步范围
 
-[同步工具](../configs/codex-manager/sync.py) 使用 Python 3.11+，比较 `${CODEX_HOME:-~/.codex}/config.toml` 和[仓库方案](../configs/codex-manager/profile.json)。只读取用户文件中明确设置的字段，不推断客户端默认值。方案中的 `settings` 是扁平对象，例如 `agents.default_subagent_model` 对应 TOML 中 `[agents]` 表下的 `default_subagent_model`。初始方案为空。
+指定本仓库方案或单项偏好时，[字段同步工具](../configs/codex-manager/sync.py) 使用 Python 3.11+，比较 `${CODEX_HOME:-~/.codex}/config.toml` 和[仓库方案](../configs/codex-manager/profile.json)。只读取用户文件中明确设置的字段，不推断客户端默认值。方案中的 `settings` 是扁平对象，例如 `agents.default_subagent_model` 对应 TOML 中 `[agents]` 表下的 `default_subagent_model`。
 
 | 可选字段 | 含义 |
 | --- | --- |
@@ -67,4 +94,14 @@ python3 -B configs/codex-manager/sync.py restore
 
 独立 CLI `0.180.0` 与 ChatGPT 桌面版内置引擎 `0.179.0` 在临时用户目录下都能发现项目内的角色与 Skill，离开项目后两者均不出现在列表中。另用 `codex exec --ephemeral --json --sandbox read-only --subagents` 接入本机回环地址上的模拟模型服务。服务返回指定的 `spawn_agent` 调用，两个引擎都成功创建了带有角色指令的子代理，子代理输入不含父任务的测试标记。显式使用 `$codex-sync` 时，主会话加载了 Skill 正文，子代理只收到可用 Skill 列表。
 
-这次演练验证了客户端的发现、启动与上下文隔离。模拟响应指定了角色，未测试在线模型能否自行选择角色，也未操作桌面窗口或升级程序。
+上述模拟响应指定了角色，只覆盖客户端的发现、启动与上下文隔离。
+
+### GitHub 完整恢复的验证范围
+
+在 Ubuntu 上用 Codex CLI `0.180.0`、桌面版内置引擎 `0.180.0-alpha.5.1`、Node.js `22.22.1` 和 `agy` `1.6.4` 做了分项验证。
+
+- 在全新只读 CLI 会话输入「帮我恢复 Codex 个人配置」会追问仓库。另一次提供示例仓库并限定只预览时，观察到管理角色交接。实际账号、客户端和项目指令会影响自然语言选择。
+- 从私人仓库下载完整快照，使用独立 HOME 和自定义 CODEX_HOME 恢复并复查零差异。两端的新会话均能发现派工指令和 Skill，已连接的 MCP 能调用 `list_runs`。未迁移登录和项目授权。
+- 使用已有登录在单独的空工作树完成 medium 档合成派工并独立验收文件。其他档位只核对可用清单。未在第二台实体机操作桌面窗口，未把这些分项实测当作所有新机器上的运行保证。
+
+离线测试使用合成快照和模拟派工，不需要私人仓库或模型额度。运行全仓测试时，存储迁移用例要求测试临时目录与 `/` 在同一文件系统。若 `/tmp` 单独挂载，可在确认 `/var/tmp` 满足条件后执行 `TMPDIR=/var/tmp python3 -B -m unittest discover -s tests -q`。
