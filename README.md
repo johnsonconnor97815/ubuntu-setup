@@ -168,17 +168,30 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 适用于 Linux 默认目录和 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s tests -p 'test_pi_reset.py' -v`。
 
+## 管理本机 Codex
+
+在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
+
+用 [`$codex-sync`](skills/codex-sync/SKILL.md) 在本机和[仓库方案](configs/codex-manager/profile.json)之间同步指定的个人偏好。方案初始为空，不含账号、密钥和会话。
+
+- 「`$codex-sync` 比较这台机器和仓库方案」只列差异，不写入。
+- 「把当前 Codex 默认模型和推理强度保存到仓库方案」只更新方案，不提交或推送。
+- 「从仓库恢复 Codex 的默认模型」只恢复这一项，先备份有变化的已有配置。
+
+命令行预览用 `python3 -B configs/codex-manager/sync.py diff`，需要 Python 3.11+。支持的字段、其他配置和回退步骤见[管理说明](docs/codex-manager.md#同步范围)。
+
 ## Codex 配置 Skill
 
-已提供 **3 个配置与排查 Skill**。源文件统一保存在 `skills/`，用途和入口如下；写入目标机的日常查证规则属于查证配置的产物。
+源文件统一保存在 `skills/`，通过仓库内 `.agents/skills/` 的相对软链供 Codex 发现。
 
 | Skill | 用途 | 使用入口 |
 | --- | --- | --- |
+| [`codex-sync`](skills/codex-sync/SKILL.md) | 比较、保存或恢复个人偏好 | `$codex-sync`，未指定方向时只比较 |
 | [`codex-research-setup`](skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
 | [`codex-response-setup`](skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
 | [`codex-terminal-setup`](skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |
 
-三个 `codex-*-setup` 通过仓库内 `.agents/skills/` 的相对软链供 Codex 发现，在完整克隆的仓库中使用。查证规则模板保存在 [`codex-research-setup/assets/research-rules.md`](skills/codex-research-setup/assets/research-rules.md)，由脚本合并到目标 `CODEX_HOME` 下有效的 `AGENTS.override.md` 或 `AGENTS.md`；未设置 `CODEX_HOME` 时使用 `~/.codex`。通用 bootstrap 不会自动启用这些配置偏好。
+查证规则模板保存在 [`codex-research-setup/assets/research-rules.md`](skills/codex-research-setup/assets/research-rules.md)，由脚本合并到目标 `CODEX_HOME` 下有效的 `AGENTS.override.md` 或 `AGENTS.md`；未设置 `CODEX_HOME` 时使用 `~/.codex`。通用 bootstrap 不会自动启用这些配置偏好。
 
 `$codex-terminal-setup` 目前提供操作流程，覆盖目标版本核对、配置合并、生效验证和恢复；没有专用自动配置命令。配置后需要在目标客户端实际验证长回答浏览、Session 切换、分屏和复制。
 
@@ -258,6 +271,7 @@ shellcheck -x --source-path=SCRIPTDIR swkit scripts/*.sh lib/common.sh lib/ui.sh
 Codex 配置脚本的隔离回归检查：
 
 ```bash
+python3 -B -m unittest discover -s tests -p 'test_codex_*.py' -v
 bash test/codex_research_test.sh
 python3 -m unittest discover -s test -p 'codex_response_test.py' -v
 bash test/meta_test.sh

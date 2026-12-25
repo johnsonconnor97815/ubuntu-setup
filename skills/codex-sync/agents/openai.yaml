@@ -1,0 +1,4 @@
+interface:
+  display_name: "同步 Codex 个人配置"
+  short_description: "比较本机与仓库中的 Codex 偏好，按指定方向保存或备份后恢复"
+  default_prompt: "使用 $codex-sync 预览这台机器与仓库中 Codex 个人配置的差异，暂不写入。"

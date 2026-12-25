@@ -154,7 +154,7 @@ DeepSeek 使用固定模型与运行程序清单，需要显式指定独立挂�
 
 Aider 使用独立环境和允许的工作目录，连接本机 DeepSeek 完成代码任务。模型服务可访问、MCP 工具可发现、文件实际修改、修改后测试通过是不同的验证步骤，见 [Aider 说明](aider-deepseek.md)。
 
-Codex 的查证与回复配置写入目标 `CODEX_HOME`，默认是 `~/.codex`，提供预览、备份及冲突处理。另有 [`codex-terminal-setup`](../skills/codex-terminal-setup/SKILL.md) 处理滚动历史和 tmux 复制模式；它提供工作流程，**没有专用自动配置脚本**。这三项偏好不由通用 bootstrap 自动启用。
+[项目 Agent `codex-manager`](codex-manager.md) 管理本机 Codex。[`codex-sync`](../skills/codex-sync/SKILL.md) 可比较、保存或恢复选定的个人偏好。查证与回复配置写入目标 `CODEX_HOME`，默认是 `~/.codex`，提供预览、备份及冲突处理。另有 [`codex-terminal-setup`](../skills/codex-terminal-setup/SKILL.md) 处理滚动历史和 tmux 复制模式；它提供工作流程，**没有专用自动配置脚本**。通用 bootstrap 不自动启用这些偏好。
 
 ## 桌面应用 apps
 

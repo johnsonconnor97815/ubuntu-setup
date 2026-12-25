@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "settings": {
+    "model": "gpt-6.3-astra",
+    "model_reasoning_effort": "ultra",
+    "model_reasoning_summary": "concise",
+    "model_verbosity": "low",
+    "hide_agent_reasoning": true,
+    "agents.default_subagent_model": "gpt-6.1-sol",
+    "agents.default_subagent_reasoning_effort": "xhigh",
+    "agents.max_concurrent_threads_per_session": 128
+  }
+}

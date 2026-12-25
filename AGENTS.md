@@ -19,7 +19,7 @@
 
 - Python 程序已提供只读检查 `inspect`、能力查询 `capabilities`、能力改进记录 `improvement`，以及磁盘清理计划与显式选择删除入口 `cleanup`。该程序的通用安装、修复、任意新软件版本选择及完整兼容性验证仍未实现。程序版本以 [版本定义](ubuntu_setup/__init__.py) 为准，具体范围见 [检查原型](docs/prototype.md)、[扩展检查](docs/extended-checks.md) 和 [磁盘清理](docs/disk-cleanup.md)。
 - 仓库另有 Bash 软件管理脚本，入口为 `./bootstrap.sh` 和 `swkit`，用法见 [README.md](README.md)，组件约定见 [CLAUDE.md](CLAUDE.md)。两部分目前各自运行，检查原型尚未接入这些安装脚本。
-- 已提供 3 个 Codex 配置与排查 Skill，范围和实现见下节；日常查证规则属于查证配置的部署产物。查证与回复配置已有脚本，终端滚动配置目前提供操作流程。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
+- 项目 Agent `codex-manager` 负责本机 Codex 管理。个人配置同步、查证与回复配置已有脚本，终端滚动配置提供操作流程。日常查证规则属于查证配置的部署产物。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
 - 已确定的工作流维护在 [docs/workflow.md](docs/workflow.md)；信息采集、数据保存与交互细节的草案入口见 [README.md](README.md)。草案不代表已实现或已验证的能力。
 - 检查入口为 `./ubuntu-setup inspect`，能力与副作用查询为 `./ubuntu-setup capabilities --format json`，Python 测试为 `python3 -m unittest discover -s tests -v`。启动器先选择现有的 Python 3.10+ 解释器；没有合适解释器时只报告运行时阻塞，不自动安装。实际采集与保存范围见 [docs/prototype.md](docs/prototype.md)，规则接口见 [docs/detection-rules.md](docs/detection-rules.md)。
 - `inspect --online --timeout 30` 只能刷新临时目录的索引，禁止继承执行本机更新钩子。`--confirm-from` 与 `--confirm-device` 仅记录用户明确给出的实际使用结果；采集发现环境变化时不沿用旧确认。不得为了让报告通过而伪造确认或执行修复。
@@ -38,10 +38,19 @@
 
 保存、预览和恢复 [Pi 个人配置方案](docs/pi-manager.md#pi-个人配置方案)也交给该角色。日常配置只改目标机，不自动更新仓库方案。仅在用户明确要求保存到方案或供换机复用时，才写入指定的非敏感偏好。只要求保存或预览时不修改目标机。明确要求恢复时，先备份，再按方案替换有冲突的指定项，保留其他配置。重置不删除仓库方案，重置后也不自动恢复。
 
+## 本机 Codex 管理
+
+在本项目的 Codex 主会话中，用户要求检查、安装、升级、配置或排查机器上的 Codex CLI 或 ChatGPT 桌面版内置 Codex 时，委派给项目 Agent [`codex-manager`](.codex/agents/codex-manager.toml)。保存、比较、恢复 Codex 个人配置和显式 `$codex-sync` 也交给该角色。讨论方案、开发管理工具、普通 Git 同步或使用 Codex 写代码不触发本机管理。
+
+使用 `agent_type="codex-manager"` 和 `fork_turns="none"`，传递用户原意、目标机器、用户、客户端、已核实的事实、授权和限制，不传凭据、会话或整份配置。主会话说明影响并复核结果，只有一名执行者写入。已是该角色时直接办理。角色未加载或用户不希望分派时，主会话说明后按[相同流程](docs/codex-manager.md)处理。
+
+日常调整只改授权的目标机。同步按 [codex-sync](skills/codex-sync/SKILL.md) 处理，方向不明时只预览。不能用同步权限安装软件、复制登录数据、提交或推送 Git。核实共享范围后再修改，用户限定一端时不得连带修改另一端。
+
 ## Codex Skill 接入与维护
 
 | Skill | 适用任务与实现 |
 | --- | --- |
+| [codex-sync](skills/codex-sync/SKILL.md) | 用 `configs/codex-manager/sync.py` 比较、保存和恢复指定的非敏感个人偏好。其他配置按下列专项入口处理 |
 | [codex-research-setup](skills/codex-research-setup/SKILL.md) | 重装、换机或明确要求恢复查证配置；调用 `scripts/codex-research.sh`，配置 Exa / Context7，并将完整查证规则合并到有效全局指令 |
 | [codex-response-setup](skills/codex-response-setup/SKILL.md) | 恢复仓库保存的回复标准与推理事件显示偏好；由 `scripts/codex-response.sh` 调用 `lib/codex_response.py`，需要 Python 3.11+ 和 Codex CLI |
 | [codex-terminal-setup](skills/codex-terminal-setup/SKILL.md) | 排查或配置 Codex CLI / Agent Views 的滚动历史与 tmux vi 复制模式；当前没有专用自动配置命令，按 Skill 流程检查与执行 |
