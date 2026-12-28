@@ -4,7 +4,7 @@
 
 | 子模块 | 内容 | 父仓保留的部分 |
 | --- | --- | --- |
-| [codex-manager](../modules/codex-manager/README.md) | Codex CLI 与桌面版管理、个人配置同步、查证与回复、终端、Codex 和 Claude Code 共用的证据规则 | Codex 与 tmux 安装器、Ubuntu 查证安装与旧版迁移入口、`swkit`、`configs/codex-routing/` |
+| [codex-manager](../modules/codex-manager/README.md) | Codex CLI 与桌面版管理、个人配置同步、插件安装和 Gemini 派工、查证与回复、终端、Codex 和 Claude Code 共用的证据规则 | Codex 与 tmux 安装器、Ubuntu 查证安装与旧版迁移入口、`swkit`、[Ubuntu 兼容入口和历史对照](../configs/codex-routing/README.md) |
 | [pi-manager](../modules/pi-manager/README.md) | Pi CLI、Pi Desktop 管理、配置方案、三平台重置工具和 `pi-reset` Skill | `./pi-reset` 转发入口、Linux 桌面安装器、Strata 模板 |
 
 Ubuntu 检查、安装、更新评审、RIME、Zsh 和依赖 Ubuntu 脚本的 Claude 扩展管理仍由父仓维护。两个管理模块不会自动安装到用户全局目录。保存个人配置的仓库与这两个源码仓库分开，不能用模块的 origin 作为个人配置来源。
@@ -53,16 +53,25 @@ git submodule add -b codex/native-platforms https://github.com/johnsonconnor9781
 | --- | --- |
 | Codex 字段比较 | `python3 -B modules/codex-manager/configs/codex-manager/sync.py diff` |
 | 查证规则和连接配置预览 | `python3 -B modules/codex-manager/skills/codex-research-setup/scripts/research_setup.py plan` |
+| [插件与 Gemini 派工](../modules/codex-manager/configs/codex-routing/README.md)预览 | `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan` |
 | 回复规则预览 | `python3 -B modules/codex-manager/lib/codex_response.py plan` |
 | 证据规则预览 | `python3 -B modules/codex-manager/skills/agent-evidence-setup/scripts/setup.py plan` |
 | Pi 共享偏好或桌面偏好预览 | `python3 -B modules/pi-manager/configs/pi-manager/restore.py shared` 或将 `shared` 换成 `desktop` |
 | Pi CLI 重置范围预览 | `python3 -B modules/pi-manager/pi-reset` |
 
-Codex 换机请按[可移植流程](../modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择同一版快照。macOS 与 Windows 默认迁移支持的偏好、指令、个人 Agent 和 Skill，插件清单只供核对。Linux 完整模式另含原安装器和派工验收。终端设置按[实际终端](../modules/codex-manager/skills/codex-terminal-setup/SKILL.md)分别处理。Pi 先核对[实际配置路径](../modules/pi-manager/docs/pi-manager.md#平台与路径)，只恢复桌面设置不能运行 CLI 重置。
+Codex 换机请按[可移植流程](../modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择同一版快照。预览及恢复时加 `--with-dispatch`，可在 Linux、macOS 和 Windows 从模块安装固定版本的 Antigravity 和派工工具。单独使用 `--portable` 只迁移支持的偏好、指令、个人 Agent 和 Skill，插件清单只供核对。Linux v1 保留原安装器。终端设置按[实际终端](../modules/codex-manager/skills/codex-terminal-setup/SKILL.md)分别处理。Pi 先核对[实际配置路径](../modules/pi-manager/docs/pi-manager.md#平台与路径)，只恢复桌面设置不能运行 CLI 重置。
 
-三平台可在相应模块根执行 `python3 -B -m unittest discover -s tests -p "test_native_*.py" -v`。每个私库的原生工作流只在适配分支推送且提交说明带 `[native]` 时启动，macOS、Windows 各一个任务，每项限 5 分钟。测试用临时配置，不能代替授权目标机的实际安装、客户端加载、登录和服务调用。
+三平台可在相应模块根执行 `python3 -B -m unittest discover -s tests -p "test_native_*.py" -v`。每个私库的原生测试只在适配分支推送且提交说明带 `[native]` 时启动，默认 macOS、Windows 各一个任务，每项限 5 分钟。Codex 模块的提交同时带 `[windows]` 时只测 Windows。
 
-### 本次隔离验证
+### 插件安装和 Gemini 派工验证
+
+[codex-manager 12269b8 原生测试](https://github.com/johnsonconnor97815/codex-manager/actions/runs/52217307721)在 macOS 通过 168 项、跳过 4 项，在 Windows 通过 167 项、跳过 5 项。跳过项均有平台限定。Windows 并发创建统计目录、文件锁和关闭通信管道的问题修复后已复测通过。两个系统都完成了下述插件安装和离线派工验证。
+
+在 Codex 模块根运行 `python3 -B -X utf8 .github/native_tests.py --plugin-smoke`，需要 Python 3.11+、Git、Node.js 20+、npm、Go 和 npm 下载权限。脚本使用临时目录，安装真实的 Codex CLI 0.180.0 和 Antigravity MCP 2.14.2，检查插件列表、两项 Skill 和派工规则加载、四档模型列表、中文派工、原会话续接、统计记录、可移植配置保存和 `--with-dispatch` 恢复。个人仓库使用测试数据，agy 使用离线测试程序。没有使用个人凭据、调用真实 Gemini 模型或验证桌面窗口。上游将 [Windows 支持](https://github.com/PyModel/antigravity-mcp/blob/v2.14.2/README.md#requirements)标为实验性。
+
+Ubuntu 的 Codex 模块全量回归通过 264 项，跳过 3 项 Windows 专用测试。父仓另通过 261 项，旧派工入口通过 49 项，其中 44 项复用模块用例。还用本地测试市场验证了独立插件的安装、状态和重复执行，用本机 agy 验证了安装器的命令行选项检查。上述测试均未向用户目录部署插件。
+
+### 初次拆分与可移植数据验证
 
 | 子模块版本与原生任务 | macOS 通过 / 跳过 | Windows 通过 / 跳过 | Ubuntu 通过 / 跳过 |
 | --- | --- | --- | --- |
@@ -71,7 +80,7 @@ Codex 换机请按[可移植流程](../modules/codex-manager/skills/codex-sync/S
 
 两个私有任务使用 Python 3.12 和原生系统的临时文件，跳过项均有对应系统限定。Windows Codex 测试在测试进程内让新文件归当前账户所有，结束后恢复原有默认属主。生产入口仍拒绝无法验证归属的文件。原生测试包括写入和备份、重复执行、链接和目录联接拒绝、删除前中止与回滚。Pi 的清理只针对合成文件，进程查询单独实测。Codex 的个人仓库使用模拟数据和本地 Git，不触及真实个人副本。
 
-Ubuntu 数字包括两个模块的全量 Python 回归。父仓另跑 `python3 -B -m unittest discover -s tests -q`、`bash test/codex_research_test.sh` 和 `bash test/meta_test.sh`。用独立 CLI 0.180.0 和桌面内置引擎 0.179.0 配合本地模拟响应，在父仓验证了两个角色的启动与上下文隔离。另建两个只接入单个模块的临时父仓，分别验证 CLI 角色启动与只读方案检查。未在 macOS 或 Windows 安装实际客户端、测试登录、调用付费模型或操作用户的个人配置。
+Ubuntu 数字包括两个模块的全量 Python 回归。父仓另跑 `python3 -B -m unittest discover -s tests -q`、`bash test/codex_research_test.sh` 和 `bash test/meta_test.sh`。用独立 CLI 0.180.0 和桌面内置引擎 0.179.0 配合本地模拟响应，在父仓验证了两个角色的启动与上下文隔离。另建两个只接入单个模块的临时父仓，分别验证 CLI 角色启动与只读方案检查。初次拆分时未在 macOS 或 Windows 安装实际客户端、测试登录、调用付费模型或操作用户的个人配置。
 
 ## 独立升级与回退
 

@@ -58,6 +58,32 @@ class ManagerModules(unittest.TestCase):
                 self.assertIn(f"git submodule update --init -- modules/{manager}", result.stderr)
             self.assertFalse((checkout / ".codex").exists())
 
+    def test_routing_compatibility_commands_require_the_local_module(self):
+        relative = Path("configs/codex-routing")
+        source = ROOT / "modules/codex-manager" / relative
+        with tempfile.TemporaryDirectory() as temp:
+            checkout = Path(temp)
+            target = checkout / relative
+            target.mkdir(parents=True)
+            shutil.copy2(ROOT / relative / "_entry.py", target)
+            for entry in ("deploy.py", "routing_metrics.py", "codex_antigravity.py"):
+                shutil.copy2(ROOT / relative / entry, target / entry, follow_symlinks=False)
+                command = [sys.executable, "-IB", relative / entry, "--help"]
+                missing = subprocess.run(command, cwd=checkout, env=isolated(checkout),
+                                         capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(missing.returncode, 0)
+                self.assertIn("git submodule update --init -- modules/codex-manager", missing.stderr)
+                if source.is_dir():
+                    result = subprocess.run(command, cwd=ROOT, env=isolated(checkout),
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("usage:", result.stdout)
+            self.assertFalse((checkout / ".codex").exists())
+            if source.is_dir():
+                for name in ("config.toml", "AGENTS.md", "agents/routing_luna.toml",
+                             "agents/routing_astra_advisor.toml", "agents/routing_sol.toml"):
+                    self.assertTrue((ROOT / relative / name).samefile(source / name))
+
     def test_codex_module(self):
         module = ROOT / "modules/codex-manager"
         if not (module / ".git").exists():

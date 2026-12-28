@@ -188,15 +188,17 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 
 > 同步 Codex 配置。
 
-也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。在 Ubuntu 默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
+也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。可将偏好、全局指令、自定义 Agent 和 Skill、插件清单与派工规则保存到本人 GitHub 私人仓库。新派工工具由子模块提供。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
 
 优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](modules/codex-manager/docs/codex-manager.md#完整保存到私人仓库)
 
-跨系统时请使用[可移植保存与恢复](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)，不自动在 macOS 或原生 Windows 部署 Linux 插件与派工工具。
+Linux、macOS 和原生 Windows 使用同一套[插件安装和 Gemini 派工工具](modules/codex-manager/configs/codex-routing/README.md)。只预览安装可在父仓运行 `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan`。Windows PowerShell 使用 `py -3` 代替 `python3`。
+
+跨系统时请按[可移植保存与恢复](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择范围。单用 `--portable` 只恢复数据，预览和应用都加 `--with-dispatch` 才从本模块安装 Antigravity 和派工工具。其他插件需单独核对市场和版本。
 
 ### 换机恢复 Codex 个人配置
 
-以下为 Linux 完整模式。确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
+以下为旧版 Linux v1 完整快照的用法。确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
 
 > 帮我恢复 Codex 个人配置。
 
