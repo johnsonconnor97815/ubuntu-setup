@@ -192,7 +192,7 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 
 优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](modules/codex-manager/docs/codex-manager.md#完整保存到私人仓库)
 
-Linux、macOS 和原生 Windows 使用同一套[插件安装和 Gemini 派工工具](modules/codex-manager/configs/codex-routing/README.md)。只预览安装可在父仓运行 `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan`。Windows PowerShell 使用 `py -3` 代替 `python3`。
+Linux、macOS 和原生 Windows 使用同一套[插件安装和 Gemini 派工工具](modules/codex-manager/configs/codex-routing/README.md)。Codex 派工默认使用本机已登录的 Google 账号，保持普通 `agy` 的自定义 API 配置。无法确认 Google 登录时停止派工。只预览安装可在父仓运行 `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan`。Windows PowerShell 使用 `py -3` 代替 `python3`。
 
 跨系统时请按[可移植保存与恢复](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择范围。单用 `--portable` 只恢复数据，预览和应用都加 `--with-dispatch` 才从本模块安装 Antigravity 和派工工具。其他插件需单独核对市场和版本。
 

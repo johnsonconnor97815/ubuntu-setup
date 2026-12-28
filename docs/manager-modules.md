@@ -63,7 +63,23 @@ Codex 换机请按[可移植流程](../modules/codex-manager/skills/codex-sync/S
 
 三平台可在相应模块根执行 `python3 -B -m unittest discover -s tests -p "test_native_*.py" -v`。每个私库的原生测试只在适配分支推送且提交说明带 `[native]` 时启动，默认 macOS、Windows 各一个任务，每项限 5 分钟。Codex 模块的提交同时带 `[windows]` 时只测 Windows。
 
-### 插件安装和 Gemini 派工验证
+### Codex 的 Google 账号派工
+
+本模块的新版安装和 `--with-dispatch` 恢复共用[账号启动入口](../modules/codex-manager/configs/codex-routing/google_account.cjs)。它只在 Codex 插件及子进程中切换目录，检查系统凭据服务中的 Google 登录。直接执行 `agy` 保留原有的 API 配置。没有确认 Google OAuth 时不会回退到 API Key。平台路径、预览、升级和回退见[安装说明](../modules/codex-manager/configs/codex-routing/README.md)。
+
+Ubuntu 使用临时用户目录，从 `12269b8` 的 2.14.2 安装升级，核对市场与缓存备份、重复安装、父目录自定义 API 配置和两端的加载结果。在本机 Google 登录下，独立 CLI 0.180.0 通过 `verify_gemini.py --trial --verify-resume` 完成真实派工。两轮均为 `gemini-4-neon-medium`，会话 ID 和工作树相同，`resumed=true`。更换合成输入后计算结果从 215 变为 218，文件摘要前后衔接。桌面内置引擎 0.179.0 只检查加载。
+
+三平台的离线测试都使用真实 Codex CLI 和插件，使用模拟的 `agy` 验证账号类型、原始配置保留、登录检查、档位查询、派工和原会话续接。测试还确认 API Key 登录即使返回成功，也无法通过 Google 账号检查。macOS 和 Windows 未使用真实账号。
+
+| 验证环境 | 通过 | 按平台跳过 |
+| --- | ---: | ---: |
+| Ubuntu 全量回归，`1b05b27` | 279 | 3 |
+| [macOS，`82da03e`](https://github.com/johnsonconnor97815/codex-manager/actions/runs/52242110199/job/161553715515) | 183 | 4 |
+| [Windows，`1b05b27`](https://github.com/johnsonconnor97815/codex-manager/actions/runs/52242745931/job/161555751419) | 181 | 6 |
+
+首次 Windows 测试对 `node.EXE` 和 `node.exe` 按字符串比较失败，改用文件身份比较后复测通过。两个提交之间只调整了该断言。父仓 261 项、旧派工入口 49 项通过。
+
+### 初版插件安装和 Gemini 派工验证
 
 [codex-manager 12269b8 原生测试](https://github.com/johnsonconnor97815/codex-manager/actions/runs/52217307721)在 macOS 通过 168 项、跳过 4 项，在 Windows 通过 167 项、跳过 5 项。跳过项均有平台限定。Windows 并发创建统计目录、文件锁和关闭通信管道的问题修复后已复测通过。两个系统都完成了下述插件安装和离线派工验证。
 
