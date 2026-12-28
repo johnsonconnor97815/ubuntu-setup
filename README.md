@@ -172,6 +172,14 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
 
+### 将本机 Codex 配置同步到私人仓库
+
+> 同步 Codex 配置。
+
+也可以直接使用 [`$codex-sync`](skills/codex-sync/SKILL.md)。默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
+
+优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](docs/codex-manager.md#完整保存到私人仓库)
+
 ### 换机恢复 Codex 个人配置
 
 在有 `codex-manager` 的 `dev` 分支打开受信任的项目，新建 Codex 会话。
@@ -198,7 +206,7 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 | Skill | 用途 | 使用入口 |
 | --- | --- | --- |
-| [`codex-sync`](skills/codex-sync/SKILL.md) | 从指定 GitHub 私人仓库完整恢复，或按字段同步个人偏好 | 「帮我恢复 Codex 个人配置」或 `$codex-sync`，未指定方向时只比较 |
+| [`codex-sync`](skills/codex-sync/SKILL.md) | 默认完整保存到 GitHub 私人仓库，也能从指定仓库恢复或按字段同步 | 「同步 Codex 配置」、`$codex-sync` 或「帮我恢复 Codex 个人配置」 |
 | [`codex-research-setup`](skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
 | [`codex-response-setup`](skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
 | [`codex-terminal-setup`](skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |
