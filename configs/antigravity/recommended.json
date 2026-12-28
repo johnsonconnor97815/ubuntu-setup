@@ -1,9 +1,0 @@
-{
-  "agentMode": "auto",
-  "enableTerminalSandbox": true,
-  "toolPermission": "proceed-in-sandbox",
-  "notifications": true,
-  "showTips": false,
-  "showFeedbackSurvey": false,
-  "verbosity": "low"
-}

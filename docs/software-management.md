@@ -131,6 +131,7 @@ MCP 是让 Agent 连接外部工具的接口；下面的 MCP 配置属于相应�
 | [`trellis`](../scripts/trellis.sh) | 安装 Trellis，在当前 Git 仓库初始化规格、任务和记忆文件 | `install`、`remove`、`configure`；配置作用于当前项目 |
 | [`mattpocock-skills`](../scripts/mattpocock-skills.sh) | 为选定的多个 Agent 安装和更新 Matt Pocock Skills 合集 | `set-agents`、`add-skill`、`remove-skill`、`update`、`configure --recommended` |
 | [`deepseek`](../scripts/deepseek.sh) | 下载固定模型、续传和校验文件，准备并控制独立模型服务 | `plan`、`install`、`background`、`stop-download`、`verify`、`configure`、`start`、`stop`；[部署条件与验收范围](deepseek.md) |
+| [`antigravity`](../scripts/antigravity.sh) | [管理模块](manager-modules.md)提供 agy 偏好预览、合并和恢复。Ubuntu 独立核对 AppArmor | `status`、`plan`、`configure`、`restore`、`sandbox-plan`、`enable-sandbox`、`disable-sandbox`；[适用条件](antigravity-cli.md) |
 | [`aider`](../scripts/aider.sh) | 安装独立 Aider 环境，把本机模型接为 Codex 可调用的代码修改工具 | `install`、`configure --root <目录>`、`status`；[配置与代码任务验证](aider-deepseek.md) |
 | [`codex-research`](../scripts/codex-research.sh) | 配置 Exa、Context7 和全局查证规则 | `plan`、`configure`、`rules`；[查证配置 Skill](../modules/codex-manager/skills/codex-research-setup/SKILL.md) |
 | [`codex-response`](../scripts/codex-response.sh) | 恢复回复标准与推理事件显示偏好 | `plan`、`configure`；[回复配置 Skill](../modules/codex-manager/skills/codex-response-setup/SKILL.md) |

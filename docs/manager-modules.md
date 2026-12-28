@@ -1,28 +1,30 @@
-# Codex 与 Pi 管理子模块
+# Antigravity、Codex 与 Pi 管理子模块
 
-从 `ubuntu-setup` 根目录启动 Codex，仍可直接调用 `codex-manager`、`pi-manager` 和配套 Skill。两个模块可以单独安装或升级。本文中的安装只涉及 Git 检出，不配置本机客户端。
+从 `ubuntu-setup` 根目录启动 Codex，仍可直接调用 `antigravity-manager`、`codex-manager`、`pi-manager` 和配套 Skill。三个模块可以单独安装或升级。本文中的安装只涉及 Git 检出，不配置本机客户端。
 
 | 子模块 | 内容 | 父仓保留的部分 |
 | --- | --- | --- |
+| [antigravity-manager](../modules/antigravity-manager/README.md) | agy 与桌面 App 管理、账号隔离、偏好合并与恢复、`antigravity-setup` | Ubuntu 的 `swkit antigravity` 入口和提权接口 |
 | [codex-manager](../modules/codex-manager/README.md) | Codex CLI 与桌面版管理、个人配置同步、插件安装和 Gemini 派工、查证与回复、终端、Codex 和 Claude Code 共用的证据规则 | Codex 与 tmux 安装器、Ubuntu 查证安装与旧版迁移入口、`swkit`、[Ubuntu 兼容入口和历史对照](../configs/codex-routing/README.md) |
 | [pi-manager](../modules/pi-manager/README.md) | Pi CLI、Pi Desktop 管理、配置方案、三平台重置工具和 `pi-reset` Skill | `./pi-reset` 转发入口、Linux 桌面安装器、Strata 模板 |
 
-Ubuntu 检查、安装、更新评审、RIME、Zsh 和依赖 Ubuntu 脚本的 Claude 扩展管理仍由父仓维护。两个管理模块不会自动安装到用户全局目录。保存个人配置的仓库与这两个源码仓库分开，不能用模块的 origin 作为个人配置来源。
+Ubuntu 检查、安装、更新评审、RIME、Zsh 和依赖 Ubuntu 脚本的 Claude 扩展管理仍由父仓维护。三个管理模块不会自动安装到用户全局目录。保存个人配置的仓库与这些源码仓库分开，不能用模块的 origin 作为个人配置来源。
 
 ## 首次检出和更新
 
-父仓公开，两个模块均为私有。只需要 Ubuntu 基础功能时可普通克隆，无需初始化。执行下面命令的账号须能读取对应私库。在父仓库根运行，可省略不需要的路径。
+父仓公开，三个模块均为私有。只需要 Ubuntu 基础功能时可普通克隆，无需初始化。执行下面命令的账号须能读取对应私库。在父仓库根运行，可省略不需要的路径。
 
 ```sh
-git submodule update --init -- modules/codex-manager modules/pi-manager
+git submodule update --init -- modules/antigravity-manager modules/codex-manager modules/pi-manager
 git submodule status
 ```
 
 更新父仓后也用同一命令检出父仓锁定的版本。若模块有未提交改动，先在子模块内检查工作区并保护改动，不使用强制检出。缺访问权限时，保留当前版本，先核对本机 Git 登录和私库授权。公开发布父仓变更时，模块名称、仓库地址、提交号和入口说明对外可见，私库内容仍需授权。
 
-初始化后重新在父项目打开会话。可分别要求「让 codex-manager 只校验仓库的字段方案」和「让 pi-manager 只校验 Pi 方案，不操作本机」。主会话遵循[委派规则](../AGENTS.md#管理-agent-和-skill)，角色入口要求先读对应模块的完整指令。Ubuntu 专用命令从父仓根调用，模块内相对命令从对应子模块根执行。父仓根的只读验证示例为
+初始化后在父项目新开会话。可要求「让 antigravity-manager 只检查安装位置和版本」「让 codex-manager 只校验仓库的字段方案」或「让 pi-manager 只校验 Pi 方案，不操作本机」。主会话遵循[委派规则](../AGENTS.md#管理-agent-和-skill)，角色入口要求先读对应模块的完整指令。Ubuntu 专用命令从父仓根调用，模块内相对命令从对应子模块根执行。父仓根的只读验证示例为
 
 ```sh
+python3 -IB modules/antigravity-manager/manage.py status
 python3 -B modules/codex-manager/configs/codex-manager/sync.py check
 python3 -B modules/pi-manager/configs/pi-manager/check.py
 python3 -B -m unittest discover -s tests -p test_manager_modules.py -v
@@ -32,9 +34,10 @@ python3 -B -m unittest discover -s tests -p test_manager_modules.py -v
 
 ## 其他父项目
 
-在 macOS 或 Windows 项目中可只添加一个模块。适配版本在两个私库的 `codex/native-platforms` 分支。首次接入需要指定该分支，之后由父仓提交锁定具体版本。以 Git 仓库根为工作目录，按需执行下列命令。
+在 macOS 或 Windows 项目中可只添加一个模块。Antigravity 使用 main，Codex 和 Pi 使用各自的 `codex/native-platforms` 分支。首次接入按下例选择分支，之后由父仓提交锁定具体版本。以 Git 仓库根为工作目录，按需执行下列命令。
 
 ```sh
+git submodule add https://github.com/johnsonconnor97815/antigravity-manager.git modules/antigravity-manager
 git submodule add -b codex/native-platforms https://github.com/johnsonconnor97815/codex-manager.git modules/codex-manager
 git submodule add -b codex/native-platforms https://github.com/johnsonconnor97815/pi-manager.git modules/pi-manager
 ```
@@ -51,6 +54,7 @@ git submodule add -b codex/native-platforms https://github.com/johnsonconnor9781
 
 | 操作 | 命令 |
 | --- | --- |
+| Antigravity 预览已有配置 | `python3 -IB modules/antigravity-manager/manage.py plan` |
 | Codex 字段比较 | `python3 -B modules/codex-manager/configs/codex-manager/sync.py diff` |
 | 查证规则和连接配置预览 | `python3 -B modules/codex-manager/skills/codex-research-setup/scripts/research_setup.py plan` |
 | [插件与 Gemini 派工](../modules/codex-manager/configs/codex-routing/README.md)预览 | `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan` |
@@ -61,11 +65,19 @@ git submodule add -b codex/native-platforms https://github.com/johnsonconnor9781
 
 Codex 换机请按[可移植流程](../modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择同一版快照。预览及恢复时加 `--with-dispatch`，可在 Linux、macOS 和 Windows 从模块安装固定版本的 Antigravity 和派工工具。单独使用 `--portable` 只迁移支持的偏好、指令、个人 Agent 和 Skill，插件清单只供核对。Linux v1 保留原安装器。终端设置按[实际终端](../modules/codex-manager/skills/codex-terminal-setup/SKILL.md)分别处理。Pi 先核对[实际配置路径](../modules/pi-manager/docs/pi-manager.md#平台与路径)，只恢复桌面设置不能运行 CLI 重置。
 
-三平台可在相应模块根执行 `python3 -B -m unittest discover -s tests -p "test_native_*.py" -v`。每个私库的原生测试只在适配分支推送且提交说明带 `[native]` 时启动，默认 macOS、Windows 各一个任务，每项限 5 分钟。Codex 模块的提交同时带 `[windows]` 时只测 Windows。
+Antigravity 在模块根执行 `python3 -IB -X utf8 .github/native_tests.py` 和 `node --test tests/account.test.cjs`。原生任务限时四分钟，版本间分发件的校验与更新见[模块发布说明](../modules/antigravity-manager/README.md#开发与发布)。
+
+Codex 和 Pi 三平台可在相应模块根执行 `python3 -B -m unittest discover -s tests -p "test_native_*.py" -v`。每个私库的原生测试只在适配分支推送且提交说明带 `[native]` 时启动，默认 macOS、Windows 各一个任务，每项限 5 分钟。Codex 模块的提交同时带 `[windows]` 时只测 Windows。
+
+### Antigravity 独立接入验证
+
+Antigravity 的 `04c4484` 在 Ubuntu、[macOS](https://github.com/johnsonconnor97815/antigravity-manager/actions/runs/52252083132/job/161585484790) 和 [Windows](https://github.com/johnsonconnor97815/antigravity-manager/actions/runs/52252083132/job/161585485138) 上分别通过 59、59、54 项 Python 测试，每个平台另通过 2 项 Node.js 测试。Windows 跳过 5 项涉及 POSIX 权限或软链的测试。在 Windows 上，路径和打开的文件句柄分别检查读前读后的元数据，两者之间核对文件身份、类型、大小和链接数。测试使用临时配置与模拟的 `agy`，未安装桌面 App 或使用云端账号。
+
+普通 `agy` 配置与 Codex 派工目录分别检查。Ubuntu 本机的终端报告 API Key，派工目录报告 Google OAuth。独立 CLI 和桌面内置 Codex 都能查到四个档位。另在只检出 codex-manager 的环境用 CLI 0.180.0、插件 2.14.2 和模拟的 `agy` 完成派工和原会话续接。此次没有在 macOS 或 Windows 上用真实账号派工。
 
 ### Codex 的 Google 账号派工
 
-本模块的新版安装和 `--with-dispatch` 恢复共用[账号启动入口](../modules/codex-manager/configs/codex-routing/google_account.cjs)。它只在 Codex 插件及子进程中切换目录，检查系统凭据服务中的 Google 登录。直接执行 `agy` 保留原有的 API 配置。没有确认 Google OAuth 时不会回退到 API Key。平台路径、预览、升级和回退见[安装说明](../modules/codex-manager/configs/codex-routing/README.md)。
+[账号启动脚本](../modules/antigravity-manager/lib/google_account.cjs)由 antigravity-manager 维护。codex-manager 的新版安装和 `--with-dispatch` 恢复共用[锁定版本的分发件](../modules/codex-manager/configs/codex-routing/google_account.cjs)，可独立运行。它只在 Codex 插件及子进程中切换目录，检查系统凭据服务中的 Google 登录。直接执行 `agy` 保留原有的 API 配置。没有确认 Google OAuth 时不会回退到 API Key。平台路径、预览、升级和回退见[安装说明](../modules/codex-manager/configs/codex-routing/README.md)。
 
 Ubuntu 使用临时用户目录，从 `12269b8` 的 2.14.2 安装升级，核对市场与缓存备份、重复安装、父目录自定义 API 配置和两端的加载结果。在本机 Google 登录下，独立 CLI 0.180.0 通过 `verify_gemini.py --trial --verify-resume` 完成真实派工。两轮均为 `gemini-4-neon-medium`，会话 ID 和工作树相同，`resumed=true`。更换合成输入后计算结果从 215 变为 218，文件摘要前后衔接。桌面内置引擎 0.179.0 只检查加载。
 
@@ -100,6 +112,6 @@ Ubuntu 数字包括两个模块的全量 Python 回归。父仓另跑 `python3 -
 
 ## 独立升级与回退
 
-先检查 `git -C modules/codex-manager status --short --branch` 和父仓的 `git diff --submodule=log`。修改逻辑和配置方案时在模块的开发分支完成审查与测试，先发布子仓提交。父仓获取该提交后，复核 `host/` 与父仓入口差异，在父仓执行回归，再记录新指针。Pi 的步骤相同，可以独立选择版本。
+先检查 `git -C modules/codex-manager status --short --branch` 和父仓的 `git diff --submodule=log`。修改逻辑和配置方案时在模块的开发分支完成审查与测试，先发布子仓提交。父仓获取该提交后，复核 `host/` 与父仓入口差异，在父仓执行回归，再记录新指针。Antigravity 和 Pi 的步骤相同，可以独立选择版本。
 
 回退时先保护本地修改，恢复父仓上一个兼容的模块指针和配套入口，再按上文的 `git submodule update` 检出锁定版本。Git 回退不会还原已写入的个人配置，也不能恢复被重置的数据。

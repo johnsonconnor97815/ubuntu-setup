@@ -19,7 +19,7 @@
 
 - Python 程序已提供只读检查 `inspect`、能力查询 `capabilities`、能力改进记录 `improvement`，以及磁盘清理计划与显式选择删除入口 `cleanup`。该程序的通用安装、修复、任意新软件版本选择及完整兼容性验证仍未实现。程序版本以 [版本定义](ubuntu_setup/__init__.py) 为准，具体范围见 [检查原型](docs/prototype.md)、[扩展检查](docs/extended-checks.md) 和 [磁盘清理](docs/disk-cleanup.md)。
 - 仓库另有 Bash 软件管理脚本，入口为 `./bootstrap.sh` 和 `swkit`，用法见 [README.md](README.md)，组件约定见 [CLAUDE.md](CLAUDE.md)。两部分目前各自运行，检查原型尚未接入这些安装脚本。
-- 两个独立的私有子模块分别负责 Codex 和 Pi 管理。个人配置同步、查证与回复配置已有脚本，终端滚动配置提供操作流程。日常查证规则属于查证配置的部署产物。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
+- 三个独立的私有子模块分别负责 Antigravity、Codex 和 Pi 管理。个人配置同步、查证与回复配置已有脚本，终端滚动配置提供操作流程。日常查证规则属于查证配置的部署产物。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
 - 已确定的工作流维护在 [docs/workflow.md](docs/workflow.md)；信息采集、数据保存与交互细节的草案入口见 [README.md](README.md)。草案不代表已实现或已验证的能力。
 - 检查入口为 `./ubuntu-setup inspect`，能力与副作用查询为 `./ubuntu-setup capabilities --format json`，Python 测试为 `python3 -m unittest discover -s tests -v`。启动器先选择现有的 Python 3.10+ 解释器；没有合适解释器时只报告运行时阻塞，不自动安装。实际采集与保存范围见 [docs/prototype.md](docs/prototype.md)，规则接口见 [docs/detection-rules.md](docs/detection-rules.md)。
 - `inspect --online --timeout 30` 只能刷新临时目录的索引，禁止继承执行本机更新钩子。`--confirm-from` 与 `--confirm-device` 仅记录用户明确给出的实际使用结果；采集发现环境变化时不沿用旧确认。不得为了让报告通过而伪造确认或执行修复。
@@ -28,8 +28,9 @@
 
 ## 管理 Agent 和 Skill
 
-本仓库可单独使用 Ubuntu 功能。两个管理模块按需初始化，先确认对应的 `AGENTS.md` 和目标正文可读。缺失时仅提示初始化所需模块，例如 `git submodule update --init -- modules/pi-manager`。不能改用同名全局副本。详见[接入、验证和升级](docs/manager-modules.md)。
+本仓库可单独使用 Ubuntu 功能。三个管理模块按需初始化，先确认对应的 `AGENTS.md` 和目标正文可读。缺失时仅提示初始化所需模块，例如 `git submodule update --init -- modules/pi-manager`。不能改用同名全局副本。详见[接入、验证和升级](docs/manager-modules.md)。
 
+- 管理 Antigravity CLI（`agy`）、桌面 App 或调用 `$antigravity-setup` 时，先读 [Antigravity 交接规则](modules/antigravity-manager/AGENTS.md)，以 `agent_type="antigravity-manager"` 和 `fork_turns="none"` 委派。直接使用 agy 的自定义 API 与 Codex 派工的 Google 账号分开核对。Codex 的插件安装和派工验收仍走 Codex 管理流程。
 - 管理 Pi CLI 或 Pi Desktop（包括状态、个人方案和 `$pi-reset`）时，先读 [Pi 交接规则](modules/pi-manager/AGENTS.md)，以 `agent_type="pi-manager"` 和 `fork_turns="none"` 委派。只重置桌面偏好不能运行 CLI 重置，清空前告知两端共用数据的影响。
 - 管理本机 Codex CLI 或桌面版内置 Codex、保存比较恢复个人配置或使用 `$codex-sync` 时，先读 [Codex 交接规则](modules/codex-manager/AGENTS.md)，以 `agent_type="codex-manager"` 和 `fork_turns="none"` 委派。「同步 Codex 配置」默认由管理角色准备私人仓库副本，仅主会话可复核后发布和读回。「帮我恢复 Codex 个人配置」缺来源时只问来源。按模块规则选择可移植或 Linux 完整模式，后者由主会话验收真实派工。普通 Git 操作不触发个人同步。
 - 主会话只交接必要事实和授权，不传凭证、会话正文或整份配置。仅一名写入者。已是对应角色直接处理。用户明确不分派或角色不可用时，主会话说明并按模块内同一流程办理。只开发管理工具、讨论方案不触发本机配置。

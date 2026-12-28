@@ -12,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MANAGERS = {
+    "antigravity-manager": ("antigravity-setup",),
     "codex-manager": ("codex-sync", "codex-research-setup", "codex-response-setup",
                       "codex-terminal-setup", "agent-evidence-setup"),
     "pi-manager": ("pi-reset",),
@@ -31,7 +32,7 @@ class ManagerModules(unittest.TestCase):
             self.assertFalse(role.is_symlink())
             self.assertIn(f"modules/{name}/.codex/agents/{name}.toml", role.read_text())
             for skill in skills:
-                hosts = (".agents", ".claude") if skill in {"pi-reset", "agent-evidence-setup"} else (".agents",)
+                hosts = (".agents", ".claude") if skill in {"pi-reset", "agent-evidence-setup", "antigravity-setup"} else (".agents",)
                 for host in hosts:
                     path = ROOT / host / "skills" / skill / "SKILL.md"
                     self.assertFalse(path.is_symlink() or path.parent.is_symlink())
@@ -47,14 +48,14 @@ class ManagerModules(unittest.TestCase):
             checkout = Path(temp)
             shutil.copytree(ROOT / "lib", checkout / "lib")
             (checkout / "scripts").mkdir()
-            for cmd in ("codex-response", "codex-research", "agent-evidence", "pi-reset"):
+            for cmd in ("antigravity", "codex-response", "codex-research", "agent-evidence", "pi-reset"):
                 script = "pi-reset" if cmd == "pi-reset" else f"scripts/{cmd}.sh"
                 shutil.copy2(ROOT / script, checkout / script)
-                args = ["--help"] if cmd == "pi-reset" else ["install", "--with-requires"]
+                args = {"pi-reset": ["--help"], "antigravity": ["plan"]}.get(cmd, ["install", "--with-requires"])
                 result = subprocess.run(["bash", script, *args], cwd=checkout,
                                         env=isolated(checkout), capture_output=True, text=True, timeout=10)
                 self.assertNotEqual(result.returncode, 0)
-                manager = "pi-manager" if cmd == "pi-reset" else "codex-manager"
+                manager = {"pi-reset": "pi-manager", "antigravity": "antigravity-manager"}.get(cmd, "codex-manager")
                 self.assertIn(f"git submodule update --init -- modules/{manager}", result.stderr)
             self.assertFalse((checkout / ".codex").exists())
 
@@ -99,6 +100,29 @@ class ManagerModules(unittest.TestCase):
                                     cwd=module, env=isolated(ROOT), capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("仓库目录".encode(), result.stderr)
+
+    def test_antigravity_distribution(self):
+        module = ROOT / "modules/antigravity-manager"
+        codex = ROOT / "modules/codex-manager"
+        if not all((repo / ".git").exists() for repo in (module, codex)):
+            self.skipTest("both managers are needed to compare source and release")
+        for package, source, consumer, manifest in [
+            ("account", module, codex, "configs/codex-routing/account.lock.json"),
+            ("files", codex, module, "native-files.lock.json"),
+        ]:
+            with self.subTest(package=package):
+                locked = json.loads((consumer / manifest).read_bytes())
+                present = subprocess.run(["git", "-C", source, "cat-file", "-e",
+                                          locked["commit"] + "^{commit}"], capture_output=True)
+                if present.returncode:
+                    shallow = subprocess.check_output(
+                        ["git", "-C", source, "rev-parse", "--is-shallow-repository"])
+                    if shallow.strip() == b"true":
+                        self.skipTest("source object not present in shallow submodule")
+                self.assertEqual(present.returncode, 0, present.stderr)
+                result = subprocess.run([sys.executable, "-IB", module / "tools/releases.py", package,
+                                         "--codex", codex], capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_pi_module(self):
         module = ROOT / "modules/pi-manager"

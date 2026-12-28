@@ -1,0 +1,4 @@
+interface:
+  display_name: "Antigravity 管理"
+  short_description: "管理 agy 与桌面应用，分开核对自定义 API 和 Google 派工"
+  default_prompt: "使用 $antigravity-setup 只读检查本机 agy 和桌面应用，保留已有配置。"

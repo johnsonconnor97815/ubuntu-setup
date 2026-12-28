@@ -25,7 +25,7 @@
 
 ## Bash 软件管理
 
-已安装的 Antigravity CLI 可用 `./swkit antigravity plan` 预览，再用 `./swkit antigravity configure` 合并 Auto 模式与精简显示设置；备份、验收和恢复见 [Antigravity CLI 配置](docs/antigravity-cli.md)。
+[初始化 Antigravity 管理子模块](#接入管理-agent)后，已安装的 Antigravity CLI 可用 `./swkit antigravity plan` 预览，再用 `./swkit antigravity configure` 合并 Auto 模式与精简显示设置；备份、验收和恢复见 [Antigravity CLI 配置](docs/antigravity-cli.md)。
 
 每个软件的逻辑保存在 `scripts/<软件>.sh`，共享函数在 `lib/`。可以通过三种方式使用：
 
@@ -140,19 +140,25 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 > **关于 sudo 密码**:LLM 通过自己的 shell 执行 sudo,该环境**没有交互终端,无法输入密码**。所以 `bootstrap.sh`(此刻你有终端)在 TUI 的「设置」页提供一个**开关**让你开启免密 sudo;开启就让你输一次密码、写入 `/etc/sudoers.d/ubuntu-setup-llm`,使 LLM 之后免密装软件、全自动;同一开关也能随时关闭(删除该文件)。脚本里的 `sudo_run` 会先 `sudo -n true` 探测(按退出码,不看文案),通过就直接装,否则**打印出那条要你手动执行的命令并停下**,把特权交还你——**绝不经手、回显、管道或存储你的密码,绝不自行写 NOPASSWD**。这是你在 UI 里显式授予、可见可撤的边界。
 
-本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup` 和 `pi-reset`。Ubuntu 专用入口是指向 [`skills/`](skills/) 的相对软链。两个管理模块的入口是普通文件，使用前需[初始化相应子模块](#接入管理-agent)。
+本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup`、`antigravity-setup` 和 `pi-reset`。Ubuntu 专用入口是指向 [`skills/`](skills/) 的相对软链。三个管理模块的入口是普通文件，使用前需[初始化相应子模块](#接入管理-agent)。
 
 旧版可能在 `~/.claude/skills/`、`~/.agents/skills/` 或 `~/.codex/prompts/` 留下副本。更新仓库不会改动这些目录。迁移时先比对同名文件与项目源文件，保留个人修改，备份后再把已确认的旧副本移出用户级目录。分别从项目内和项目外新开会话，检查这些入口是否只在项目内出现。
 
 ## 接入管理 Agent
 
-`codex-manager` 和 `pi-manager` 是两个独立的私有 Git 子模块。有读取权限的用户在本仓库根执行下面的命令，可以只指定需要的一个路径。然后在父仓库根新开 Codex 会话，直接使用对应 Agent 和 Skill。普通 Ubuntu 功能不要求下载这两个仓库。
+`antigravity-manager`、`codex-manager` 和 `pi-manager` 是三个独立的私有 Git 子模块。有读取权限的用户在本仓库根执行下面的命令，可以只指定需要的一个路径。然后在父仓库根新开 Codex 会话，直接使用对应 Agent 和 Skill。普通 Ubuntu 功能不要求下载这些仓库。
 
 ```sh
-git submodule update --init -- modules/codex-manager modules/pi-manager
+git submodule update --init -- modules/antigravity-manager modules/codex-manager modules/pi-manager
 ```
 
-[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。macOS 和原生 Windows 可复用两个模块的 Python 入口，具体命令见[三平台的使用范围](docs/manager-modules.md#三平台的使用范围)。
+[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。macOS 和原生 Windows 可复用三个模块的 Python 入口，具体命令见[三平台的使用范围](docs/manager-modules.md#三平台的使用范围)。
+
+## 在 Codex 中管理 Antigravity
+
+[antigravity-manager](modules/antigravity-manager/README.md) 和 [`$antigravity-setup`](modules/antigravity-manager/skills/antigravity-setup/SKILL.md) 管理普通终端的 agy 和桌面 App。可以说「只检查 Antigravity 安装位置，预览 CLI 偏好」。模块支持三平台状态查询、登录类别检查、偏好合并和按备份恢复。安装升级按实际渠道由 Agent 执行。
+
+Ubuntu 继续使用 `./swkit antigravity plan`。三平台都能从父仓运行 `python3 -IB modules/antigravity-manager/manage.py status`，Windows 可用 `py -3`。直接使用 agy 的自定义 API 和 Codex 派工的 Google 登录分开管理。Codex 插件与派工工具仍由 codex-manager 独立安装。
 
 ## 在 Codex 中管理 Pi
 

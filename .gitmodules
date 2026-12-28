@@ -4,3 +4,6 @@
 [submodule "modules/pi-manager"]
 	path = modules/pi-manager
 	url = https://github.com/johnsonconnor97815/pi-manager.git
+[submodule "modules/antigravity-manager"]
+	path = modules/antigravity-manager
+	url = https://github.com/johnsonconnor97815/antigravity-manager.git

@@ -2,9 +2,11 @@
 
 用于已经安装并登录的 `agy`，减少常规开发中的权限打断和界面噪声。配置以[官方 CLI 最佳实践](https://antigravity.google/docs/cli/best-practices/)和[配置参考](https://antigravity.google/docs/cli/reference/)为依据，核对时间为 2026-11-26。不是第三方登录代理，也不改变订阅的计费方式。
 
+[独立私有模块](../modules/antigravity-manager/README.md)提供三平台通用命令。Ubuntu 的 `status`、`help` 和 `meta` 可独立使用；其余操作先运行 `git submodule update --init -- modules/antigravity-manager`。升级、账号和模型检查详见[管理指南](../modules/antigravity-manager/docs/operations.md)。
+
 ## 预设与使用
 
-预设只维护在 [`configs/antigravity/recommended.json`](../configs/antigravity/recommended.json)，通过 [`scripts/antigravity.sh`](../scripts/antigravity.sh)合并到当前用户的 `~/.gemini/antigravity-cli/settings.json`。机器上的唯一配置是合并后的文件，预设不包含账号、凭据、绝对项目路径或整份个人设置。
+预设只维护在 [`modules/antigravity-manager/configs/recommended.json`](../modules/antigravity-manager/configs/recommended.json)，通过 [`scripts/antigravity.sh`](../scripts/antigravity.sh)合并到当前用户的 `~/.gemini/antigravity-cli/settings.json`。机器上的唯一配置是合并后的文件，预设不包含账号、凭据、绝对项目路径或整份个人设置。
 
 ```bash
 ./swkit antigravity plan
@@ -25,13 +27,13 @@
 
 ## 条件与验证范围
 
-脚本需要已经安装的 `jq`、`agy 1.5.7+`（当前限定 `1.x`）以及已有配置文件，不安装或升级依赖。`status` 只检查 CLI 是否存在并显示版本，不表示配置或模型任务通过验收。
+偏好操作需要 Python 3.11+ 和已有配置文件。预览与恢复不调用 agy，应用时要求 `agy 1.5.7+`（当前限定 `1.x`）。AppArmor 专用操作还需要 `jq` 与 `apparmor_parser`。脚本不安装或升级依赖。`status` 只检查 CLI 是否存在并显示版本，不表示配置或模型任务通过验收。
 
 Auto 要求个人账号与可用的系统沙箱。Linux 需要允许相应命名空间；Codex 自身沙箱可能拦截 `unshare`，应区分执行工具的限制与实际主机状态。不通过修改内核或 AppArmor 全局策略来让检查通过。
 
 验收还必须核对**启动环境的 AppArmor 标签**。2026-11-26 的后续排查发现，Codex 启动的进程继承 `chatgpt (unconfined)`，而用户普通终端中的 agy 为 `unconfined`。前者的小任务通过，不能证明后者支持 Auto。用户会话日志明确记录了 `Terminal sandbox unavailable: AppArmor restricts unprivileged user namespaces`，随后 `auto mode is unavailable because the terminal sandbox is unavailable, falling back to default`。遇到这些记录时，应判定该会话的 Auto 未生效，不能仅凭配置值或其他环境中的 `unshare` 成功判定通过。
 
-Ubuntu 24.04 的[官方发行说明](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)提供了按应用授予 `userns` 的方法。模板见 [`configs/antigravity/apparmor.profile.in`](../configs/antigravity/apparmor.profile.in)。`sandbox-plan` 根据已核对的绝对二进制路径生成候选，并通过 `apparmor_parser --skip-kernel-load --skip-read-cache --skip-cache` 检查；不会加载策略。它涉及 `/etc/apparmor.d/` 的系统策略，须单独明确授权，普通 `configure` 不会启用。`flags=(unconfined)` 保留程序原有文件访问范围，并允许该程序及后代使用命名空间；同路径的未来替换程序会继承该授权，不能把它描述为严格文件系统隔离。
+Ubuntu 24.04 的[官方发行说明](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)提供了按应用授予 `userns` 的方法。模板见 [`modules/antigravity-manager/platforms/ubuntu/apparmor.profile.in`](../modules/antigravity-manager/platforms/ubuntu/apparmor.profile.in)。`sandbox-plan` 根据已核对的绝对二进制路径生成候选，并通过 `apparmor_parser --skip-kernel-load --skip-read-cache --skip-cache` 检查；不会加载策略。它涉及 `/etc/apparmor.d/` 的系统策略，须单独明确授权，普通 `configure` 不会启用。`flags=(unconfined)` 保留程序原有文件访问范围，并允许该程序及后代使用命名空间；同路径的未来替换程序会继承该授权，不能把它描述为严格文件系统隔离。
 
 ```bash
 ./swkit antigravity sandbox-plan
@@ -55,9 +57,9 @@ Ubuntu 24.04 的[官方发行说明](https://documentation.ubuntu.com/release-no
 
 修改前保存完整内容、属主和权限，使用同目录临时文件替换配置。已有软链、非本人文件、无效 JSON 或准备期间发生变化的文件不覆盖。配置匹配时不重写目标文件。
 
-每次 `configure` 在配置目录下的 `ubuntu-setup-runs/` 保存私有 HTML/JSON 报告和修改后快照；有修改时同时保存 `settings.before.json`。目录为 `0700`，快照保留原文件权限，不进入 Git。默认请求浏览器打开报告，自动测试可用 `--no-open`。
+每次 `configure` 或 `restore` 在配置目录旁的 `ubuntu-setup-runs/` 下创建独立的私有运行目录，内含 before 和 after 快照、清单及 HTML/JSON 报告。默认请求打开报告，测试时使用 `--no-open`。快照可能包含私人配置，不进入 Git。
 
-恢复前关闭自己的相关会话，比较当前配置与 `settings.after.json`。若之后没有其他改动，可使用 `settings.before.json` 恢复；若有后续修改，应仅撤销本次七个设置，保留模型、权限及其他新增内容。没有自动恢复命令。恢复后重新打开 `agy` 验证。
+用 `./swkit antigravity restore --backup /绝对路径/本次运行目录` 回退新版 configure。使用非默认文件时还需传原 `--settings-file`。发现后续修改或权限变化就停止，保留原件并按字段合并。旧版 `settings.before.json` 和 `settings.after.json` 继续手工对比恢复。再次打开 agy 核对实际模式。
 
 ## 开发检查
 
