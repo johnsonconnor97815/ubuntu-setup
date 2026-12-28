@@ -10,7 +10,7 @@
 
 ## 任务边界与配置归属
 
-- 先区分源码保存位置、部署目标机器和安装后的生效范围。用于重装、换机或跨机器复用的 Skill、规则、配置模板与执行脚本，源文件和入口应随本仓库保存。“全局生效”描述部署后的作用范围，不能据此把唯一实现放到开发机的用户目录。
+- 先区分源码保存位置、部署目标机器和安装后的生效范围。用于重装、换机或跨机器复用的 Skill、规则、配置模板与执行脚本，源文件和入口应随本仓库或锁定版本的管理子模块保存。“全局生效”描述部署后的作用范围，不能据此把唯一实现放到开发机的用户目录。
 - 开发本项目与配置当前主机是两项任务。开发和测试默认使用只读探测、模拟数据或隔离环境；只有用户要求配置目标系统时才执行相应系统变更。沿用会话中已经明确的目标和授权，不因新增 Skill 或调整目录重复确认。
 - 新增配置能力前，先检查仓库已有的同类入口、目录和部署约定。公共源文件维护一份，工具专用入口引用它；用户目录中的安装副本不能代替仓库交付。需要落地的路径应在变更说明中明确，不把宿主工具的默认安装位置当作用户要求。
 - 可迁移文件使用仓库相对路径或在目标机生成路径，不写入开发机专属的绝对路径、凭证或整份私有配置。目标机已有配置应检查后保留或合并，不能为了复现效果整份覆盖。
@@ -19,53 +19,22 @@
 
 - Python 程序已提供只读检查 `inspect`、能力查询 `capabilities`、能力改进记录 `improvement`，以及磁盘清理计划与显式选择删除入口 `cleanup`。该程序的通用安装、修复、任意新软件版本选择及完整兼容性验证仍未实现。程序版本以 [版本定义](ubuntu_setup/__init__.py) 为准，具体范围见 [检查原型](docs/prototype.md)、[扩展检查](docs/extended-checks.md) 和 [磁盘清理](docs/disk-cleanup.md)。
 - 仓库另有 Bash 软件管理脚本，入口为 `./bootstrap.sh` 和 `swkit`，用法见 [README.md](README.md)，组件约定见 [CLAUDE.md](CLAUDE.md)。两部分目前各自运行，检查原型尚未接入这些安装脚本。
-- 项目 Agent `codex-manager` 负责本机 Codex 管理。个人配置同步、查证与回复配置已有脚本，终端滚动配置提供操作流程。日常查证规则属于查证配置的部署产物。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
+- 两个独立的私有子模块分别负责 Codex 和 Pi 管理。个人配置同步、查证与回复配置已有脚本，终端滚动配置提供操作流程。日常查证规则属于查证配置的部署产物。这些能力不代表本项目已实现 MCP 服务或通用系统维护接入。
 - 已确定的工作流维护在 [docs/workflow.md](docs/workflow.md)；信息采集、数据保存与交互细节的草案入口见 [README.md](README.md)。草案不代表已实现或已验证的能力。
 - 检查入口为 `./ubuntu-setup inspect`，能力与副作用查询为 `./ubuntu-setup capabilities --format json`，Python 测试为 `python3 -m unittest discover -s tests -v`。启动器先选择现有的 Python 3.10+ 解释器；没有合适解释器时只报告运行时阻塞，不自动安装。实际采集与保存范围见 [docs/prototype.md](docs/prototype.md)，规则接口见 [docs/detection-rules.md](docs/detection-rules.md)。
 - `inspect --online --timeout 30` 只能刷新临时目录的索引，禁止继承执行本机更新钩子。`--confirm-from` 与 `--confirm-device` 仅记录用户明确给出的实际使用结果；采集发现环境变化时不沿用旧确认。不得为了让报告通过而伪造确认或执行修复。
 - `improvement` 只校验并保存私有改进记录，不自动修改或切换代码。`cleanup` 计划会联网调用模型并保存报告，执行会在重新核对条目状态后永久删除用户明确选择的条目；模型建议、评分和计划生成成功都不构成删除授权。不能把整个 Python 程序笼统称为只读。
 - 引入代码时同步补充真实的运行、检查和测试命令；不要把规划中的功能写成已经可用。
 
-## Codex 中的 Pi 管理
+## 管理 Agent 和 Skill
 
-在本仓库的 Codex 主会话中，用户要求安装、升级、配置或排查 Pi CLI 或 Pi Desktop（`justhil/pi-app`）时，委派给项目 Agent [`pi-manager`](.codex/agents/pi-manager.toml)。检查状态、自然语言重置请求和显式 `$pi-reset` 都按此处理。开发管理工具或讨论方案不代表授权操作本机 Pi。
+本仓库可单独使用 Ubuntu 功能。两个管理模块按需初始化，先确认对应的 `AGENTS.md` 和目标正文可读。缺失时仅提示初始化所需模块，例如 `git submodule update --init -- modules/pi-manager`。不能改用同名全局副本。详见[接入、验证和升级](docs/manager-modules.md)。
 
-使用 `agent_type="pi-manager"` 和 `fork_turns="none"`，在任务中传达用户原意、目标用户与客户端、已核实的事实、授权和限制，不传凭证或会话正文。主会话负责说明影响和复核结果，只有一个执行者写入。
-
-对于用户已要求的普通配置变更，未限定客户端且已确认两端共用该设置时，先说明影响，直接改一次，分别验证两端，不为共享本身再问一次。若只指定一端，不得连带改另一端。重置、删除和终止进程另按实际授权处理。仅重置桌面偏好时不能执行 `pi-reset`。重置 Pi CLI 前须告知用户，桌面版也会失去它在清理目录中共用的数据。
-
-已是 `pi-manager` 时直接办理，不再转派。角色不可用或用户明确不分派时，主会话按[同一流程](docs/pi-manager.md)处理，并说明实际执行者。其他宿主仍可独立使用 [pi-reset](skills/pi-reset/SKILL.md)。
-
-保存、预览和恢复 [Pi 个人配置方案](docs/pi-manager.md#pi-个人配置方案)也交给该角色。日常配置只改目标机，不自动更新仓库方案。仅在用户明确要求保存到方案或供换机复用时，才写入指定的非敏感偏好。只要求保存或预览时不修改目标机。明确要求恢复时，先备份，再按方案替换有冲突的指定项，保留其他配置。重置不删除仓库方案，重置后也不自动恢复。
-
-## 本机 Codex 管理
-
-在本项目的 Codex 主会话中，用户要求检查、安装、升级、配置或排查机器上的 Codex CLI 或 ChatGPT 桌面版内置 Codex 时，委派给项目 Agent [`codex-manager`](.codex/agents/codex-manager.toml)。保存、比较、恢复 Codex 个人配置和显式 `$codex-sync` 也交给该角色。讨论方案、开发管理工具、普通 Git 同步或使用 Codex 写代码不触发本机管理。
-
-使用 `agent_type="codex-manager"` 和 `fork_turns="none"`，传递用户原意、目标机器、用户、客户端、已核实的事实、授权和限制，不传凭据、会话或整份配置。主会话说明影响并复核结果，只有一名执行者写入。已是该角色时直接办理。角色未加载或用户不希望分派时，主会话说明后按[相同流程](docs/codex-manager.md)处理。
-
-「同步 Codex 配置」、已明确在管理 Codex 配置时说「同步」或单独调用 `$codex-sync`，默认按 [完整同步](skills/codex-sync/SKILL.md#默认完整同步到私人仓库)从本机保存到本人 GitHub 私人仓库。由 `codex-manager` 运行 `save_github.py --prepare`，核对本机与换机两份清单，排除凭据和会话。仅主会话复核隔离副本，有变化时提交、推送并读回验证。目标优先用用户指定的仓库，否则核对唯一配套副本，无法确定时只问目标仓库。明确只比较、只预览或限制发布时遵守限制。
-
-「帮我恢复 Codex 个人配置」默认走 [codex-sync 的 GitHub 完整恢复](skills/codex-sync/SKILL.md#从-github-完整恢复)。未给来源时，主会话只问要用哪个 GitHub 仓库，收到仓库地址或 `OWNER/NAME` 后接着恢复。用户已指明来源时直接交接。由 `codex-manager` 核对、备份、恢复并启用 Antigravity MCP。它返回就绪后，**仅主会话**按 Skill 执行 `verify_gemini.py --trial`，用合成数据验证真实派工。用户限制外发、费用或范围时遵守限制并说明未验证项。
-
-配置仓库的名称和地址仅供本次交接和本机 GitHub 认证访问。主会话与子代理均不把它用于网页浏览、公开搜索或第三方查证。访问失败时先检查本机权限和登录。
-
-日常调整只改授权的目标机。同步按 [codex-sync](skills/codex-sync/SKILL.md) 处理，明确的方向和范围优先。只要求某项偏好或本仓库方案时仍按字段处理。完整恢复包括上文的插件和派工验收，不由此安装其他软件、复制登录数据、提交或推送 Git。核实共享范围后再修改，用户限定一端时不得连带修改另一端。
-
-## Codex Skill 接入与维护
-
-| Skill | 适用任务与实现 |
-| --- | --- |
-| [codex-sync](skills/codex-sync/SKILL.md) | 默认完整保存到 GitHub 私人仓库，可从指定仓库完整恢复，或用 `configs/codex-manager/sync.py` 比较、保存和恢复指定偏好 |
-| [codex-research-setup](skills/codex-research-setup/SKILL.md) | 重装、换机或明确要求恢复查证配置；调用 `scripts/codex-research.sh`，配置 Exa / Context7，并将完整查证规则合并到有效全局指令 |
-| [codex-response-setup](skills/codex-response-setup/SKILL.md) | 恢复仓库保存的回复标准与推理事件显示偏好；由 `scripts/codex-response.sh` 调用 `lib/codex_response.py`，需要 Python 3.11+ 和 Codex CLI |
-| [codex-terminal-setup](skills/codex-terminal-setup/SKILL.md) | 排查或配置 Codex CLI / Agent Views 的滚动历史与 tmux vi 复制模式；当前没有专用自动配置命令，按 Skill 流程检查与执行 |
-| [agent-evidence-setup](skills/agent-evidence-setup/SKILL.md) | 预览、备份并合并 Codex 与 Claude Code 的全局证据和长期记录规则，配置工具本身仅在本项目提供 |
-
-- 本仓库的 Skill 仅在项目内提供。源文件统一维护在 `skills/`，Codex 通过 `.agents/skills/`、Claude Code 通过 `.claude/skills/` 中的相对软链读取各自入口。解析资源路径时先定位实际源目录。安装工具和更新全局指令时，不将本仓库的 Skill 复制或链接到用户目录。完整查证规则只维护在 `skills/codex-research-setup/assets/research-rules.md`，由脚本合并到目标 `CODEX_HOME` 下有效的全局 `AGENTS` 文件；未设置 `CODEX_HOME` 时使用 `~/.codex`。查证与回复规则分别以对应源文件为准，避免维护内容不同的多份规则。
-- 全局配置只在用户要求配置目标机器且授权覆盖时执行。通用 bootstrap 不自动启用这些偏好；维护仓库文档或 Skill 不构成修改当前主机配置的授权。具体执行、冲突处理、报告和恢复要求沿用相应 Skill。
-- 分开验证并报告配置内容、原生 CLI 解析、规则加载、MCP 实际调用、模型回复和终端交互；每项结论只覆盖实际检查的目标环境。配置写入或解析成功不能替代功能验收。
-- 当前用法与检查命令见 [README](README.md#校验脚本)和各 Skill。只有预览报告要求迁移已有部署时，才读取[查证配置迁移说明](docs/codex-research-migration.md)。入口文件只保留当前流程、适用条件和约束，历史实现与制作过程不写入日常指令；恢复资料和诊断依据按任务需要读取。
+- 管理 Pi CLI 或 Pi Desktop（包括状态、个人方案和 `$pi-reset`）时，先读 [Pi 交接规则](modules/pi-manager/AGENTS.md)，以 `agent_type="pi-manager"` 和 `fork_turns="none"` 委派。只重置桌面偏好不能运行 CLI 重置，清空前告知两端共用数据的影响。
+- 管理本机 Codex CLI 或桌面版内置 Codex、保存比较恢复个人配置或使用 `$codex-sync` 时，先读 [Codex 交接规则](modules/codex-manager/AGENTS.md)，以 `agent_type="codex-manager"` 和 `fork_turns="none"` 委派。「同步 Codex 配置」默认由管理角色准备私人仓库副本，仅主会话可复核后发布和读回。「帮我恢复 Codex 个人配置」缺来源时只问来源，按模块流程由主会话验收真实派工。普通 Git 操作不触发个人同步。
+- 主会话只交接必要事实和授权，不传凭证、会话正文或整份配置。仅一名写入者。已是对应角色直接处理。用户明确不分派或角色不可用时，主会话说明并按模块内同一流程办理。只开发管理工具、讨论方案不触发本机配置。
+- 本仓库的系统 Skill 维护在 `skills/`，继续使用项目内相对软链。模块管理逻辑和配套 Skill 正文仅在模块内维护，父仓的 `.codex/agents/`、`.agents/skills/`、`.claude/skills/` 中保留普通文件入口，按模块的 `host/` 模板核对。不要安装到用户级目录。模块中的路径以该模块为根，Ubuntu 专用 `swkit`、安装器和 `configs/codex-routing/` 仍在父仓根使用。
+- 全局配置仅在用户明确授权的目标机上执行，通用 bootstrap 不自动启用个人偏好。分开验证配置、客户端加载、MCP 真实调用、模型响应和终端交互，不能用语法解析代替功能验收。
 
 ## 开发原则
 

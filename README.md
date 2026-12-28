@@ -21,6 +21,8 @@
 
 **尚未实现**：检查后自动完成系统修复和驱动维护、任意新软件的版本选择与完整兼容性验证、检查核心的 MCP 服务（供 Agent 连接工具的接口），以及自动改进和采用新代码。现有 Aider、CodeGraph 等工具的 MCP 配置入口不等于检查核心已提供 MCP 服务。
 
+管理 Codex 和 Pi 前先[接入相应的私有子模块](#接入管理-agent)。
+
 ## Bash 软件管理
 
 已安装的 Antigravity CLI 可用 `./swkit antigravity plan` 预览，再用 `./swkit antigravity configure` 合并 Auto 模式与精简显示设置；备份、验收和恢复见 [Antigravity CLI 配置](docs/antigravity-cli.md)。
@@ -79,7 +81,7 @@ swkit cache clear                   # 清理目录缓存
 
 ## 脚本集合
 
-这里列出 **33 个脚本入口**，包括软件安装器、组件管理器和配置工具，不含 `TEMPLATE.sh` 与独立迁移工具。下表沿用 `swkit` 和终端菜单的实际分类。
+这里列出 **35 个脚本入口**，包括软件安装器、组件管理器和配置工具，不含 `TEMPLATE.sh` 与独立迁移工具。下表沿用 `swkit` 和终端菜单的实际分类。
 
 | 类别 | 脚本入口 | 功能详情 |
 | --- | --- | --- |
@@ -87,7 +89,7 @@ swkit cache clear                   # 清理目录缓存
 | 开发环境 `languages` | `node`、`python`、`go`、`java`、`android` | [开发环境](docs/software-management.md#开发环境-languages) |
 | 编辑器 `editors` | `vscode`、`cursor`、`nvim`、`pycharm`、`android-studio` | [编辑器](docs/software-management.md#编辑器-editors) |
 | 终端与容器 `terminal` | `docker`、`ghostty`、`tmux` | [终端与容器](docs/software-management.md#终端与容器-terminal) |
-| AI 工具 `ai` | `claude`、`codex`、`antigravity`、`opencode-desktop`、`codegraph`、`trellis`、`mattpocock-skills`、`deepseek`、`aider`、`codex-research`、`codex-response` | [AI 工具](docs/software-management.md#ai-工具-ai)、[OpenCode 桌面版](docs/opencode-desktop.md)、[Antigravity CLI 配置](docs/antigravity-cli.md) |
+| AI 工具 `ai` | `claude`、`codex`、`antigravity`、`opencode-desktop`、`codegraph`、`trellis`、`mattpocock-skills`、`deepseek`、`aider`、`codex-research`、`codex-response`、`agent-evidence`、`pi-desktop` | [AI 工具](docs/software-management.md#ai-工具-ai)、[OpenCode 桌面版](docs/opencode-desktop.md)、[Antigravity CLI 配置](docs/antigravity-cli.md) |
 | 桌面应用 `apps` | `rime`、`obsidian`、`wechat` | [桌面应用](docs/software-management.md#桌面应用-apps) |
 
 `ssh install` 安装 OpenSSH Server 与 UFW,先放行 `OpenSSH` 规则再启用防火墙并启动 SSH 服务;卸载时保留 UFW 及规则。
@@ -138,21 +140,31 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 > **关于 sudo 密码**:LLM 通过自己的 shell 执行 sudo,该环境**没有交互终端,无法输入密码**。所以 `bootstrap.sh`(此刻你有终端)在 TUI 的「设置」页提供一个**开关**让你开启免密 sudo;开启就让你输一次密码、写入 `/etc/sudoers.d/ubuntu-setup-llm`,使 LLM 之后免密装软件、全自动;同一开关也能随时关闭(删除该文件)。脚本里的 `sudo_run` 会先 `sudo -n true` 探测(按退出码,不看文案),通过就直接装,否则**打印出那条要你手动执行的命令并停下**,把特权交还你——**绝不经手、回显、管道或存储你的密码,绝不自行写 NOPASSWD**。这是你在 UI 里显式授予、可见可撤的边界。
 
-本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup` 和 `pi-reset`。两组入口都是指向 [`skills/`](skills/) 的相对软链，随 Git 检出即可使用。
+本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup` 和 `pi-reset`。Ubuntu 专用入口是指向 [`skills/`](skills/) 的相对软链。两个管理模块的入口是普通文件，使用前需[初始化相应子模块](#接入管理-agent)。
 
 旧版可能在 `~/.claude/skills/`、`~/.agents/skills/` 或 `~/.codex/prompts/` 留下副本。更新仓库不会改动这些目录。迁移时先比对同名文件与项目源文件，保留个人修改，备份后再把已确认的旧副本移出用户级目录。分别从项目内和项目外新开会话，检查这些入口是否只在项目内出现。
 
+## 接入管理 Agent
+
+`codex-manager` 和 `pi-manager` 是两个独立的私有 Git 子模块。有读取权限的用户在本仓库根执行下面的命令，可以只指定需要的一个路径。然后在父仓库根新开 Codex 会话，直接使用对应 Agent 和 Skill。普通 Ubuntu 功能不要求下载这两个仓库。
+
+```sh
+git submodule update --init -- modules/codex-manager modules/pi-manager
+```
+
+[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。角色和 Skill 能加载，不代表各系统的安装、恢复或重置工具都已支持。
+
 ## 在 Codex 中管理 Pi
 
-项目 Agent [`pi-manager`](docs/pi-manager.md) 负责 Pi CLI 和 Pi Desktop（`justhil/pi-app`）的安装、升级、配置和排障。可以说「比较终端版和桌面版为什么显示不同的模型，不改配置」。需要预览重置时，说「只预览重置 Pi 会删除哪些目录」或输入「`$pi-reset` 只预览」都交给该 Agent 处理。
+项目 Agent [`pi-manager`](modules/pi-manager/docs/pi-manager.md) 负责 Pi CLI 和 Pi Desktop（`justhil/pi-app`）的安装、升级、配置和排障。可以说「比较终端版和桌面版为什么显示不同的模型，不改配置」。需要预览重置时，说「只预览重置 Pi 会删除哪些目录」或输入「`$pi-reset` 只预览」都交给该 Agent 处理。
 
-例如「把 Pi 的默认模型改成 X」，当两端确实共用该设置时，Agent 会先说明影响，修改一次，再分别验证两端。如果只想改桌面版，请明确说「只改 Pi Desktop」。详见[共享配置处理方式](docs/pi-manager.md#修改共享配置)。
+例如「把 Pi 的默认模型改成 X」，当两端确实共用该设置时，Agent 会先说明影响，修改一次，再分别验证两端。如果只想改桌面版，请明确说「只改 Pi Desktop」。详见[共享配置处理方式](modules/pi-manager/docs/pi-manager.md#修改共享配置)。
 
-日常调整只改目标机。明确说「把当前默认模型记进方案」或「换机也用」时，Agent 才更新[个人配置方案](configs/pi-manager/profile.json)。只保存指定的模型、扩展、快捷键和桌面偏好，不保存登录凭证和会话。
+日常调整只改目标机。明确说「把当前默认模型记进方案」或「换机也用」时，Agent 才更新[个人配置方案](modules/pi-manager/configs/pi-manager/profile.json)。只保存指定的模型、扩展、快捷键和桌面偏好，不保存登录凭证和会话。
 
-重装或换机时，可以说「先预览 Pi 个人配置方案」或「把 Pi 个人配置方案恢复到本机」。恢复时先备份已有文件，再按方案替换冲突项，其他设置保持原样。运行 `python3 configs/pi-manager/check.py` 只检查方案，`python3 configs/pi-manager/restore.py shared` 只预览共享设置的差异。详见[保存与恢复说明](docs/pi-manager.md#pi-个人配置方案)。
+重装或换机时，可以说「先预览 Pi 个人配置方案」或「把 Pi 个人配置方案恢复到本机」。恢复时先备份已有文件，再按方案替换冲突项，其他设置保持原样。运行 `python3 modules/pi-manager/configs/pi-manager/check.py` 只检查方案，`python3 modules/pi-manager/configs/pi-manager/restore.py shared` 只预览共享设置的差异。详见[保存与恢复说明](modules/pi-manager/docs/pi-manager.md#pi-个人配置方案)。
 
-在仓库根目录运行 `python3 -m unittest discover -s tests -p 'test_pi_*.py' -v` 可检查项目入口、配置方案、恢复和重置。涉及写入和删除的测试只使用临时数据。
+在仓库根目录运行 `python3 -m unittest discover -s modules/pi-manager/tests -p 'test_pi_*.py' -v` 可检查项目入口、配置方案、恢复和重置。涉及写入和删除的测试只使用临时数据。
 
 ## 一键重置 Pi CLI
 
@@ -166,52 +178,52 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 **Pi Desktop 默认也会使用这些登录信息、模型设置和会话。** 只想恢复桌面版偏好时不要运行该命令。如果检测到 `~/.pi/agent/install/` 中的托管安装标记或版本文件，脚本会在删除前停止，保护安装本体。
 
-适用于 Linux 默认目录和 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s tests -p 'test_pi_reset.py' -v`。
+适用于 Linux 默认目录和 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](modules/pi-manager/skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s modules/pi-manager/tests -p 'test_pi_reset.py' -v`。
 
 ## 管理本机 Codex
 
-在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
+在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](modules/codex-manager/docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
 
 ### 将本机 Codex 配置同步到私人仓库
 
 > 同步 Codex 配置。
 
-也可以直接使用 [`$codex-sync`](skills/codex-sync/SKILL.md)。默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
+也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
 
-优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](docs/codex-manager.md#完整保存到私人仓库)
+优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](modules/codex-manager/docs/codex-manager.md#完整保存到私人仓库)
 
 ### 换机恢复 Codex 个人配置
 
-在有 `codex-manager` 的 `dev` 分支打开受信任的项目，新建 Codex 会话。
+确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
 
 > 帮我恢复 Codex 个人配置。
 
-接着告诉它使用哪个 GitHub 私人仓库，给出仓库地址或 `OWNER/NAME` 即可。也可一次说完。不需要手动克隆个人配置仓库、输入命令或单独指定 Gemini。需要的是[完整快照格式](docs/codex-manager.md#从-github-完整恢复)，不要发送令牌。
+接着告诉它使用哪个 GitHub 私人仓库，给出仓库地址或 `OWNER/NAME` 即可。也可一次说完。不需要手动克隆个人配置仓库、输入命令或单独指定 Gemini。需要的是[完整快照格式](modules/codex-manager/docs/codex-manager.md#从-github-完整恢复)，不要发送令牌。
 
-`codex-manager` 按 [`codex-sync`](skills/codex-sync/SKILL.md) 核对来源、预览并备份，恢复个人偏好、同名指令、Agent、Skill 和 Gemini 派工工具，启用 Antigravity MCP。主会话再发起一次使用 Gemini 额度的合成任务并检查文件结果。仅想看差异时说「只预览，不恢复」。账号登录和项目授权留在新电脑上完成。
+`codex-manager` 按 [`codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) 核对来源、预览并备份，恢复个人偏好、同名指令、Agent、Skill 和 Gemini 派工工具，启用 Antigravity MCP。主会话再发起一次使用 Gemini 额度的合成任务并检查文件结果。仅想看差异时说「只预览，不恢复」。账号登录和项目授权留在新电脑上完成。
 
 ### 只同步本仓库的偏好
 
-也能用 [`$codex-sync`](skills/codex-sync/SKILL.md) 在本机和[仓库方案](configs/codex-manager/profile.json)之间同步选定的字段，不会启用插件。
+也能用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) 在本机和[仓库方案](modules/codex-manager/configs/codex-manager/profile.json)之间同步选定的字段，不会启用插件。
 
 - 「`$codex-sync` 比较这台机器和仓库方案」只列差异，不写入。
 - 「把当前 Codex 默认模型和推理强度保存到仓库方案」只更新方案，不提交或推送。
 - 「从仓库恢复 Codex 的默认模型」只恢复这一项，先备份有变化的已有配置。
 
-命令行预览用 `python3 -B configs/codex-manager/sync.py diff`，需要 Python 3.11+。支持的字段、其他配置和回退步骤见[管理说明](docs/codex-manager.md#同步范围)。
+命令行预览用 `python3 -B modules/codex-manager/configs/codex-manager/sync.py diff`，需要 Python 3.11+。支持的字段、其他配置和回退步骤见[管理说明](modules/codex-manager/docs/codex-manager.md#同步范围)。
 
 ## Codex 配置 Skill
 
-源文件统一保存在 `skills/`，通过仓库内 `.agents/skills/` 的相对软链供 Codex 发现。
+下列 Skill 正文均由 `modules/codex-manager/skills/` 维护，父仓库只保留项目发现入口。
 
 | Skill | 用途 | 使用入口 |
 | --- | --- | --- |
-| [`codex-sync`](skills/codex-sync/SKILL.md) | 默认完整保存到 GitHub 私人仓库，也能从指定仓库恢复或按字段同步 | 「同步 Codex 配置」、`$codex-sync` 或「帮我恢复 Codex 个人配置」 |
-| [`codex-research-setup`](skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
-| [`codex-response-setup`](skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
-| [`codex-terminal-setup`](skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |
+| [`codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) | 默认完整保存到 GitHub 私人仓库，也能从指定仓库恢复或按字段同步 | 「同步 Codex 配置」、`$codex-sync` 或「帮我恢复 Codex 个人配置」 |
+| [`codex-research-setup`](modules/codex-manager/skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
+| [`codex-response-setup`](modules/codex-manager/skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
+| [`codex-terminal-setup`](modules/codex-manager/skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |
 
-查证规则模板保存在 [`codex-research-setup/assets/research-rules.md`](skills/codex-research-setup/assets/research-rules.md)，由脚本合并到目标 `CODEX_HOME` 下有效的 `AGENTS.override.md` 或 `AGENTS.md`；未设置 `CODEX_HOME` 时使用 `~/.codex`。通用 bootstrap 不会自动启用这些配置偏好。
+查证规则模板保存在 [`codex-research-setup/assets/research-rules.md`](modules/codex-manager/skills/codex-research-setup/assets/research-rules.md)，由脚本合并到目标 `CODEX_HOME` 下有效的 `AGENTS.override.md` 或 `AGENTS.md`；未设置 `CODEX_HOME` 时使用 `~/.codex`。通用 bootstrap 不会自动启用这些配置偏好。
 
 `$codex-terminal-setup` 目前提供操作流程，覆盖目标版本核对、配置合并、生效验证和恢复；没有专用自动配置命令。配置后需要在目标客户端实际验证长回答浏览、Session 切换、分屏和复制。
 
@@ -224,7 +236,7 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 ./swkit codex-research install --with-requires
 ```
 
-安装命令按需补齐 Codex CLI 与 `jq`，保留目标机已有兼容配置及凭证；账号登录和额度仍由目标机提供。配置完成后须在新 Codex 会话验证 MCP 调用。预览、报告、冲突处理和恢复方式见 [配置说明](docs/codex-research-setup.md)。此配置由仓库维护，通用 bootstrap 不会自动启用。
+安装命令按需补齐 Codex CLI 与 `jq`，保留目标机已有兼容配置及凭证；账号登录和额度仍由目标机提供。配置完成后须在新 Codex 会话验证 MCP 调用。预览、报告、冲突处理和恢复方式见 [配置说明](modules/codex-manager/docs/codex-research-setup.md)。此配置由仓库维护，通用 bootstrap 不会自动启用。
 
 保留已有 MCP 连接、只补齐全局查证规则时，使用 `./swkit codex-research rules plan`、`./swkit codex-research rules configure` 和 `./swkit codex-research rules status`。该范围不读取或修改 MCP 配置、不安装依赖，也不代表完整连接配置已通过检查；需单独验证现有工具可用。
 
@@ -238,7 +250,7 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 ./swkit codex-response status
 ```
 
-需要已安装的 Codex CLI 和 Python 3.11+。缺 Codex 时可运行 `./swkit codex-response install --with-requires`；不会自动安装 Python。脚本保留账号和无关配置，部署全局回复规则，并设置 `hide_agent_reasoning = true`；不承诺折叠所有工具结果。执行时保存备份及 HTML/JSON 报告，测试可加 `--no-open`。新会话仍需验证规则加载和实际回复。流程、验收、冲突处理与恢复见 [配置 Skill](skills/codex-response-setup/SKILL.md)。通用 bootstrap 不会自动启用此偏好。
+需要已安装的 Codex CLI 和 Python 3.11+。缺 Codex 时可运行 `./swkit codex-response install --with-requires`；不会自动安装 Python。脚本保留账号和无关配置，部署全局回复规则，并设置 `hide_agent_reasoning = true`；不承诺折叠所有工具结果。执行时保存备份及 HTML/JSON 报告，测试可加 `--no-open`。新会话仍需验证规则加载和实际回复。流程、验收、冲突处理与恢复见 [配置 Skill](modules/codex-manager/skills/codex-response-setup/SKILL.md)。通用 bootstrap 不会自动启用此偏好。
 
 ## 开发者
 
@@ -267,16 +279,16 @@ swkit libxcb-cursor0 remove     # 仅显式调用时卸载；若会连带卸载�
 
 ### 全局证据与长期记录规则
 
-[`agent-evidence-setup`](skills/agent-evidence-setup/SKILL.md) 是本项目的配置工具。它把公共规则合并到 Codex 和 Claude Code 的全局指令，保留原指令、权限和属主。配置过程不安装用户级 Skill，也不修改账号、模型、MCP 或权限设置。
+[`agent-evidence-setup`](modules/codex-manager/skills/agent-evidence-setup/SKILL.md) 是本项目的配置工具。它把公共规则合并到 Codex 和 Claude Code 的全局指令，保留原指令、权限和属主。配置过程不安装用户级 Skill，也不修改账号、模型、MCP 或权限设置。
 
 ```bash
 ./swkit agent-evidence plan
 ./swkit agent-evidence configure
 ./swkit agent-evidence status
-python3 -m unittest discover -s test -p 'agent_evidence_test.py' -v
+python3 -m unittest discover -s modules/codex-manager/test -p 'agent_evidence_test.py' -v
 ```
 
-需要 Python 3.11+；支持 `--target codex` / `--target claude`。预览和状态检查不写入、不调用模型；configure 保存私有备份和 HTML/JSON 报告，默认请求浏览器打开，测试可加 `--no-open`。已有同名规则有定制时保留并报差异。在本仓库中调用 `$agent-evidence-setup`（Codex）或 `/agent-evidence-setup`（Claude Code）。仓库外的会话仍使用已配置的全局规则。静态匹配、实际加载、行为样例和长期效果须分开验证，见 [验证与恢复](skills/agent-evidence-setup/references/verification.md)。通用 bootstrap 不自动启用此偏好。
+需要 Python 3.11+；支持 `--target codex` / `--target claude`。预览和状态检查不写入、不调用模型；configure 保存私有备份和 HTML/JSON 报告，默认请求浏览器打开，测试可加 `--no-open`。已有同名规则有定制时保留并报差异。在本仓库中调用 `$agent-evidence-setup`（Codex）或 `/agent-evidence-setup`（Claude Code）。仓库外的会话仍使用已配置的全局规则。静态匹配、实际加载、行为样例和长期效果须分开验证，见 [验证与恢复](modules/codex-manager/skills/agent-evidence-setup/references/verification.md)。通用 bootstrap 不自动启用此偏好。
 
 ### 校验脚本
 
@@ -291,13 +303,13 @@ shellcheck -x --source-path=SCRIPTDIR swkit scripts/*.sh lib/common.sh lib/ui.sh
 Codex 配置脚本的隔离回归检查：
 
 ```bash
-python3 -B -m unittest discover -s tests -p 'test_codex_*.py' -v
+python3 -B -m unittest discover -s modules/codex-manager/tests -p 'test_codex_*.py' -v
 bash test/codex_research_test.sh
-python3 -m unittest discover -s test -p 'codex_response_test.py' -v
+python3 -m unittest discover -s modules/codex-manager/test -p 'codex_response_test.py' -v
 bash test/meta_test.sh
 ```
 
-隔离测试不代替目标机的规则加载、MCP 连通、实际回复或终端交互验收。具体配置与验证方法见各 Skill；仅在预览报告需要迁移已有查证部署时，读取[迁移与恢复说明](docs/codex-research-migration.md)。
+隔离测试不代替目标机的规则加载、MCP 连通、实际回复或终端交互验收。具体配置与验证方法见各 Skill；仅在预览报告需要迁移已有查证部署时，读取[迁移与恢复说明](modules/codex-manager/docs/codex-research-migration.md)。
 
 ### 新增一个软件
 

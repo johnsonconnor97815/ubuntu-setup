@@ -22,7 +22,7 @@ _response_run() {
   for interpreter in python3 python3.14 python3.13 python3.12 python3.11; do
     if command -v "$interpreter" >/dev/null 2>&1 &&
       "$interpreter" -c 'import tomllib' >/dev/null 2>&1; then
-      "$interpreter" "$_response_root/lib/codex_response.py" "$@"
+      "$interpreter" "$_response_root/modules/codex-manager/lib/codex_response.py" "$@"
       return $?
     fi
   done
@@ -46,7 +46,7 @@ Targets CODEX_HOME, otherwise ~/.codex. Plan and status do not write files.
 configure saves private backups and HTML/JSON reports, opening HTML by default.
 Matching settings are not rewritten. Differing response rules block writes.
 No automatic restore: compare current files with saved after-files before merging
-back the changed section/setting. See skills/codex-response-setup/SKILL.md.
+back the changed section/setting. See modules/codex-manager/skills/codex-response-setup/SKILL.md.
 USAGE
 }
 
@@ -55,5 +55,6 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     log_err 'Run as the target user, without sudo.'
     exit 1
   fi
+  kit_require_module "${1:-help}" codex-manager lib/codex_response.py
   kit_dispatch "$@"
 fi

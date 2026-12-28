@@ -18,7 +18,7 @@ _evidence_run() {
   local interpreter
   for interpreter in python3 python3.14 python3.13 python3.12 python3.11; do
     if command -v "$interpreter" >/dev/null 2>&1 && "$interpreter" -c 'import tomllib' >/dev/null 2>&1; then
-      "$interpreter" "$_evidence_root/skills/agent-evidence-setup/scripts/setup.py" "$@"
+      "$interpreter" "$_evidence_root/modules/codex-manager/skills/agent-evidence-setup/scripts/setup.py" "$@"
       return $?
     fi
   done
@@ -33,7 +33,7 @@ usage() {
   cat <<'USAGE'
 Usage: swkit agent-evidence <plan|configure|install|status|meta|help|ui>
        plan/configure [--target codex|claude|both] [--no-open]
-       python3 skills/agent-evidence-setup/scripts/setup.py --help
+       python3 modules/codex-manager/skills/agent-evidence-setup/scripts/setup.py --help
 
 plan/status do not write files or call models. configure preserves existing
 instructions, backs up changes privately and writes HTML/JSON reports.
@@ -43,5 +43,6 @@ Loading and behavior require separate new-session verification; see the Skill.
 USAGE
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  kit_require_module "${1:-help}" codex-manager skills/agent-evidence-setup/scripts/setup.py
   kit_dispatch "$@"
 fi

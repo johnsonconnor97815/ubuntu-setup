@@ -191,7 +191,7 @@ _research_legacy_snapshot() (
   done
   for relative in SKILL.md agents/openai.yaml; do
     expected="$(jq -er --arg path "$relative" '.files[$path]' \
-      "$KIT_ROOT/skills/codex-research-setup/assets/legacy-research-skill.json")" || return 1
+      "$KIT_ROOT/modules/codex-manager/skills/codex-research-setup/assets/legacy-research-skill.json")" || return 1
     actual="$(sha256sum -- "$root/$relative")" || return 1
     [[ "${actual%% *}" == "$expected" ]] || return 1
   done
@@ -217,7 +217,7 @@ _research_legacy() {
 }
 
 _research_agents() {
-  local assets="$KIT_ROOT/skills/codex-research-setup/assets" plan
+  local assets="$KIT_ROOT/modules/codex-manager/skills/codex-research-setup/assets" plan
   if ! _RESEARCH_GLOBAL_SNAPSHOT="$(_research_observe_globals)"; then
     _RESEARCH_AGENTS_STATE=conflict
     _research_issue 'Cannot safely read both global AGENTS files without losing content or metadata.'
@@ -696,5 +696,6 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
       fi
       ;;
   esac
+  kit_require_module "${1:-help}" codex-manager skills/codex-research-setup/assets/research-rules.md
   kit_dispatch "$@"
 fi

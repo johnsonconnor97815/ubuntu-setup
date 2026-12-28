@@ -50,6 +50,16 @@ log_err()  { printf '%s[error]%s %s\n' "$_KIT_C_ERR"  "$_KIT_C_OFF" "$*" >&2; }
 
 # --- Probes (idempotency: observe the live system, never trust notes) ----------
 
+# The software catalog remains available in a non-recursive public checkout.
+kit_require_module() {
+  local operation="$1" name="$2" resource="$3"
+  case "$operation" in meta|help|-h|--help) return 0 ;; esac
+  if [[ ! -f "$KIT_ROOT/modules/$name/$resource" ]]; then
+    log_err "Missing $name. Run: git submodule update --init -- modules/$name"
+    return 1
+  fi
+}
+
 # Is CMD on PATH?
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 

@@ -132,8 +132,10 @@ MCP 是让 Agent 连接外部工具的接口；下面的 MCP 配置属于相应�
 | [`mattpocock-skills`](../scripts/mattpocock-skills.sh) | 为选定的多个 Agent 安装和更新 Matt Pocock Skills 合集 | `set-agents`、`add-skill`、`remove-skill`、`update`、`configure --recommended` |
 | [`deepseek`](../scripts/deepseek.sh) | 下载固定模型、续传和校验文件，准备并控制独立模型服务 | `plan`、`install`、`background`、`stop-download`、`verify`、`configure`、`start`、`stop`；[部署条件与验收范围](deepseek.md) |
 | [`aider`](../scripts/aider.sh) | 安装独立 Aider 环境，把本机模型接为 Codex 可调用的代码修改工具 | `install`、`configure --root <目录>`、`status`；[配置与代码任务验证](aider-deepseek.md) |
-| [`codex-research`](../scripts/codex-research.sh) | 配置 Exa、Context7 和全局查证规则 | `plan`、`configure`、`rules`；[查证配置 Skill](../skills/codex-research-setup/SKILL.md) |
-| [`codex-response`](../scripts/codex-response.sh) | 恢复回复标准与推理事件显示偏好 | `plan`、`configure`；[回复配置 Skill](../skills/codex-response-setup/SKILL.md) |
+| [`codex-research`](../scripts/codex-research.sh) | 配置 Exa、Context7 和全局查证规则 | `plan`、`configure`、`rules`；[查证配置 Skill](../modules/codex-manager/skills/codex-research-setup/SKILL.md) |
+| [`codex-response`](../scripts/codex-response.sh) | 恢复回复标准与推理事件显示偏好 | `plan`、`configure`；[回复配置 Skill](../modules/codex-manager/skills/codex-response-setup/SKILL.md) |
+
+查证、回复和证据配置需要[初始化 Codex 管理子模块](manager-modules.md)。CLI 安装器不依赖管理子模块。
 
 ### Claude Code 扩展与偏好
 
@@ -154,7 +156,7 @@ DeepSeek 使用固定模型与运行程序清单，需要显式指定独立挂�
 
 Aider 使用独立环境和允许的工作目录，连接本机 DeepSeek 完成代码任务。模型服务可访问、MCP 工具可发现、文件实际修改、修改后测试通过是不同的验证步骤，见 [Aider 说明](aider-deepseek.md)。
 
-[项目 Agent `codex-manager`](codex-manager.md) 管理本机 Codex。[`codex-sync`](../skills/codex-sync/SKILL.md) 默认将本机 Codex 个人配置完整保存到本人 GitHub 私人仓库，也能只比较、从指定仓库恢复或按字段同步。查证与回复配置写入目标 `CODEX_HOME`，默认是 `~/.codex`，提供预览、备份及冲突处理。另有 [`codex-terminal-setup`](../skills/codex-terminal-setup/SKILL.md) 处理滚动历史和 tmux 复制模式；它提供工作流程，**没有专用自动配置脚本**。通用 bootstrap 不自动启用这些偏好。
+[项目 Agent `codex-manager`](../modules/codex-manager/docs/codex-manager.md) 管理本机 Codex。[`codex-sync`](../modules/codex-manager/skills/codex-sync/SKILL.md) 默认将本机 Codex 个人配置完整保存到本人 GitHub 私人仓库，也能只比较、从指定仓库恢复或按字段同步。查证与回复配置写入目标 `CODEX_HOME`，默认是 `~/.codex`，提供预览、备份及冲突处理。另有 [`codex-terminal-setup`](../modules/codex-manager/skills/codex-terminal-setup/SKILL.md) 处理滚动历史和 tmux 复制模式；它提供工作流程，**没有专用自动配置脚本**。通用 bootstrap 不自动启用这些偏好。
 
 ## 桌面应用 apps
 
@@ -170,7 +172,7 @@ RIME 提供 `add-schema`、`remove-schema`、`set-default-schema`；`configure` 
 
 ## 检查、清理与迁移
 
-这些功能不属于上述 30 个 Bash 脚本，使用独立入口：
+这些功能不属于上述 Bash 脚本，使用独立入口：
 
 | 功能 | 入口 | 范围与说明 |
 | --- | --- | --- |

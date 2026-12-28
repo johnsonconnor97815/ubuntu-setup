@@ -1,0 +1,6 @@
+[submodule "modules/codex-manager"]
+	path = modules/codex-manager
+	url = https://github.com/johnsonconnor97815/codex-manager.git
+[submodule "modules/pi-manager"]
+	path = modules/pi-manager
+	url = https://github.com/johnsonconnor97815/pi-manager.git

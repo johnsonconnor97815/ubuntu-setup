@@ -1,1 +1,8 @@
-skills/pi-reset/scripts/reset.py
+#!/usr/bin/env bash
+set -eu
+entry="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/modules/pi-manager/pi-reset"
+if [[ ! -f "$entry" ]]; then
+  echo 'Missing pi-manager. Run: git submodule update --init -- modules/pi-manager' >&2
+  exit 1
+fi
+exec python3 -B "$entry" "$@"

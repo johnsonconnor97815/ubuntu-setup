@@ -18,8 +18,6 @@ PROJECT_SKILLS = (
     "ubuntu-update-review",
     "zsh-setup",
     "claude-extensions",
-    "agent-evidence-setup",
-    "pi-reset",
 )
 
 

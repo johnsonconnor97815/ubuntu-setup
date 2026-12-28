@@ -129,7 +129,7 @@ complete_report() {
 
 full_rules_present() {
   jq -en --rawfile actual "$1" \
-    --rawfile rules "$RESEARCH_TEST_ROOT/skills/codex-research-setup/assets/research-rules.md" \
+    --rawfile rules "$RESEARCH_TEST_ROOT/modules/codex-manager/skills/codex-research-setup/assets/research-rules.md" \
     '$actual | contains($rules) and (contains("exa-context7-research") | not)' >/dev/null
 }
 
@@ -155,7 +155,7 @@ fixture_legacy_skill() {
 fixture_legacy_block() {
   local style="${1:-angle}" line
   line="$(jq -nr --arg home "$RESEARCH_FIXTURE_CODEX_DIR" \
-    --rawfile text "$RESEARCH_TEST_ROOT/skills/codex-research-setup/assets/legacy-research-trigger.txt" \
+    --rawfile text "$RESEARCH_TEST_ROOT/modules/codex-manager/skills/codex-research-setup/assets/legacy-research-trigger.txt" \
     '$text | split("{{CODEX_HOME}}") | join($home) | rtrimstr("\n")')"
   if [[ "$style" == plain ]]; then line="$(sed 's/](</](/; s/>)/)/' <<<"$line")"; fi
   printf '<!-- ubuntu-setup:codex-research:start -->\n## 外部事实查证\n\n%s\n<!-- ubuntu-setup:codex-research:end -->\n' "$line"
@@ -163,7 +163,7 @@ fixture_legacy_block() {
 
 fixture_managed_rules() {
   printf '<!-- ubuntu-setup:codex-research:start -->\n'
-  cat "$RESEARCH_TEST_ROOT/skills/codex-research-setup/assets/$1"
+  cat "$RESEARCH_TEST_ROOT/modules/codex-manager/skills/codex-research-setup/assets/$1"
   printf '<!-- ubuntu-setup:codex-research:end -->\n'
 }
 
