@@ -101,6 +101,8 @@ _research_paths() {
 }
 
 _research_dependencies() {
+  python3 -IB -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null ||
+    _research_issue 'Python 3.10+ is required for the shared research rules.'
   if ! have_cmd codex && [[ ! -x "${HOME:-}/.local/bin/codex" ]]; then
     _research_issue 'Codex CLI is missing; run: ./swkit codex install'
   fi
@@ -115,17 +117,7 @@ _research_dependencies() {
 _research_server_valid() {
   local name="$1" json="$2"
   # Raw CLI JSON can contain credentials. Keep it in memory; only emit booleans.
-  jq -e --arg name "$name" '
-    .name == $name and .enabled == true
-    and .transport.type == "streamable_http"
-    and (.enabled_tools == null)
-    and ((.disabled_tools // []) | length == 0)
-    and (.transport.url | type == "string")
-    and (.transport.url | test("[?&]tools(=|&|$)") | not)
-    and (.transport.url | if $name == "exa"
-      then test("^https://mcp\\.exa\\.ai/mcp/?(\\?[^#]*)?$")
-      else test("^https://mcp\\.context7\\.com/mcp(/oauth)?/?(\\?[^#]*)?$") end)
-  ' <<<"$json" >/dev/null 2>&1
+  python3 -IB "$KIT_ROOT/scripts/codex-research-bridge.py" server "$name" <<<"$json" >/dev/null 2>&1
 }
 
 _research_servers() {
@@ -217,50 +209,14 @@ _research_legacy() {
 }
 
 _research_agents() {
-  local assets="$KIT_ROOT/modules/codex-manager/skills/codex-research-setup/assets" plan
+  local plan
   if ! _RESEARCH_GLOBAL_SNAPSHOT="$(_research_observe_globals)"; then
     _RESEARCH_AGENTS_STATE=conflict
     _research_issue 'Cannot safely read both global AGENTS files without losing content or metadata.'
     return
   fi
-  if ! plan="$(jq -c --arg active "$_RESEARCH_AGENTS" \
-    --rawfile rules "$assets/research-rules.md" --rawfile previous_rules "$assets/research-rules-v1.md" \
-    --rawfile legacy "$assets/legacy-research-trigger.txt" \
-    --arg home "$_RESEARCH_HOME" '
-    . as $files |
-    "<!-- ubuntu-setup:codex-research:start -->" as $start |
-    "<!-- ubuntu-setup:codex-research:end -->" as $end |
-    ($start + "\n" + $rules + $end) as $block |
-    ($legacy | split("{{CODEX_HOME}}") | join($home) | rtrimstr("\n")) as $old |
-    ($old | sub("\\]\\(<"; "](") | sub(">\\)"; ")")) as $old_plain |
-    def reserved: contains("ubuntu-setup:codex-research:") or contains("exa-context7-research");
-    $files | map(. as $file | (.text // "") as $text |
-      if ($text | reserved) then
-        if ($text | split($start) | length) != 2 or ($text | split($end) | length) != 2 then
-          . + {action:"conflict"}
-        else
-          # jq 1.7 index() returns byte offsets while slices use code points.
-          # Split on the ASCII markers to preserve Unicode prefix/body/suffix.
-          ($text | split($start)) as $parts | ($parts[1] | split($end)) as $rest |
-          if ($rest | length) != 2 then . + {action:"conflict"}
-          else
-            $parts[0] as $prefix | $rest[1] as $suffix |
-            ($start + $rest[0] + $end) as $found |
-            if ($prefix | reserved) or ($suffix | reserved) or
-               ($prefix != "" and ($prefix | endswith("\n") | not)) or
-               ($suffix != "" and ($suffix | startswith("\n") | not)) then . + {action:"conflict"}
-            elif $found == $block then . + {action:"skip", after:$text}
-            elif $found == ($start + "\n" + $previous_rules + $end) or
-                 $found == ($start + "\n## 外部事实查证\n\n" + $old + "\n" + $end) or
-                 $found == ($start + "\n## 外部事实查证\n\n" + $old_plain + "\n" + $end) then
-              . + {action:"replace", after:($prefix + $block + $suffix)}
-            else . + {action:"conflict"} end
-          end
-        end
-      elif .path == $active then
-        . + {action:"append", after:($text + (if $text == "" or ($text | endswith("\n")) then "\n" else "\n\n" end) + $block + "\n")}
-      else . + {action:"skip", after:.text} end
-    )' <<<"$_RESEARCH_GLOBAL_SNAPSHOT")"; then
+  if ! plan="$(python3 -IB "$KIT_ROOT/scripts/codex-research-bridge.py" rules \
+    "$_RESEARCH_AGENTS" "$_RESEARCH_HOME" <<<"$_RESEARCH_GLOBAL_SNAPSHOT")"; then
     _RESEARCH_AGENTS_STATE=conflict
     _research_issue 'Cannot prepare global research rules from repository assets.'
     return
@@ -457,10 +413,8 @@ _research_apply() {
       _research_backup "$_RESEARCH_HOME/config.toml" || return 1
     fi
     for name in "${_RESEARCH_ADD_MCP[@]}"; do
-      case "$name" in
-        exa) endpoint=https://mcp.exa.ai/mcp ;;
-        context7) endpoint=https://mcp.context7.com/mcp ;;
-      esac
+      endpoint="$(jq -er --arg name "$name" '.[$name]' \
+        "$KIT_ROOT/modules/codex-manager/skills/codex-research-setup/assets/mcp-servers.json")" || return 1
       # Native add can save configuration before an OAuth attempt fails/times out.
       _research_codex mcp add "$name" --url "$endpoint" </dev/null >/dev/null 2>&1 || true
       if [[ -f "$_RESEARCH_HOME/config.toml" ]]; then
@@ -666,7 +620,7 @@ Usage: swkit codex-research <install|configure|plan|status|rules|meta|help|ui> [
   install    Install jq if missing, then write complete global research rules
              and register missing Exa / Context7 HTTP MCP entries.
              Use --with-requires to install Codex CLI first if it is missing.
-  configure  Apply the same configuration; requires Codex CLI and jq already present.
+  configure  Apply the same configuration; requires Codex CLI, Python 3.10+ and jq.
   plan       Inspect changes or conflicts without changing configuration or installing
              dependencies. The native CLI may create its own runtime temporary files.
   status     Exit 0 only when the configuration matches; no connectivity test.

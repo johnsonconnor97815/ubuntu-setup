@@ -152,7 +152,7 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 git submodule update --init -- modules/codex-manager modules/pi-manager
 ```
 
-[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。角色和 Skill 能加载，不代表各系统的安装、恢复或重置工具都已支持。
+[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。macOS 和原生 Windows 可复用两个模块的 Python 入口，具体命令见[三平台的使用范围](docs/manager-modules.md#三平台的使用范围)。
 
 ## 在 Codex 中管理 Pi
 
@@ -164,7 +164,7 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 
 重装或换机时，可以说「先预览 Pi 个人配置方案」或「把 Pi 个人配置方案恢复到本机」。恢复时先备份已有文件，再按方案替换冲突项，其他设置保持原样。运行 `python3 modules/pi-manager/configs/pi-manager/check.py` 只检查方案，`python3 modules/pi-manager/configs/pi-manager/restore.py shared` 只预览共享设置的差异。详见[保存与恢复说明](modules/pi-manager/docs/pi-manager.md#pi-个人配置方案)。
 
-在仓库根目录运行 `python3 -m unittest discover -s modules/pi-manager/tests -p 'test_pi_*.py' -v` 可检查项目入口、配置方案、恢复和重置。涉及写入和删除的测试只使用临时数据。
+在仓库根目录运行 `python3 -m unittest discover -s modules/pi-manager/tests -v` 可检查项目入口、配置方案、恢复和重置。涉及写入和删除的测试只使用临时数据。
 
 ## 一键重置 Pi CLI
 
@@ -178,7 +178,7 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 
 **Pi Desktop 默认也会使用这些登录信息、模型设置和会话。** 只想恢复桌面版偏好时不要运行该命令。如果检测到 `~/.pi/agent/install/` 中的托管安装标记或版本文件，脚本会在删除前停止，保护安装本体。
 
-适用于 Linux 默认目录和 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](modules/pi-manager/skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s modules/pi-manager/tests -p 'test_pi_reset.py' -v`。
+父仓 `./pi-reset` 是 Ubuntu 的转发入口。模块支持 Linux、macOS 和原生 Windows 的默认目录，需要 Python 3.10+。不支持自定义存储目录。范围和中断处理见 [pi-reset](modules/pi-manager/skills/pi-reset/SKILL.md)。隔离测试：`python3 -m unittest discover -s modules/pi-manager/tests -p '*reset.py' -v`。
 
 ## 管理本机 Codex
 
@@ -188,13 +188,15 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 
 > 同步 Codex 配置。
 
-也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
+也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。在 Ubuntu 默认把本机的可迁移配置、全局指令、自定义 Agent 和 Skill、插件清单、Gemini 派工规则和工具保存到本人 GitHub 私人仓库。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
 
 优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](modules/codex-manager/docs/codex-manager.md#完整保存到私人仓库)
 
+跨系统时请使用[可移植保存与恢复](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)，不自动在 macOS 或原生 Windows 部署 Linux 插件与派工工具。
+
 ### 换机恢复 Codex 个人配置
 
-确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
+以下为 Linux 完整模式。确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
 
 > 帮我恢复 Codex 个人配置。
 
@@ -236,7 +238,7 @@ git submodule update --init -- modules/codex-manager modules/pi-manager
 ./swkit codex-research install --with-requires
 ```
 
-安装命令按需补齐 Codex CLI 与 `jq`，保留目标机已有兼容配置及凭证；账号登录和额度仍由目标机提供。配置完成后须在新 Codex 会话验证 MCP 调用。预览、报告、冲突处理和恢复方式见 [配置说明](modules/codex-manager/docs/codex-research-setup.md)。此配置由仓库维护，通用 bootstrap 不会自动启用。
+Ubuntu 查证入口使用已有 Python 3.10+ 运行公共规则。安装命令按需补齐 Codex CLI 与 `jq`，保留目标机已有兼容配置及凭证；账号登录和额度仍由目标机提供。配置完成后须在新 Codex 会话验证 MCP 调用。预览、报告、冲突处理和恢复方式见 [配置说明](modules/codex-manager/docs/codex-research-setup.md)。此配置由仓库维护，通用 bootstrap 不会自动启用。
 
 保留已有 MCP 连接、只补齐全局查证规则时，使用 `./swkit codex-research rules plan`、`./swkit codex-research rules configure` 和 `./swkit codex-research rules status`。该范围不读取或修改 MCP 配置、不安装依赖，也不代表完整连接配置已通过检查；需单独验证现有工具可用。
 

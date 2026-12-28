@@ -31,7 +31,7 @@
 本仓库可单独使用 Ubuntu 功能。两个管理模块按需初始化，先确认对应的 `AGENTS.md` 和目标正文可读。缺失时仅提示初始化所需模块，例如 `git submodule update --init -- modules/pi-manager`。不能改用同名全局副本。详见[接入、验证和升级](docs/manager-modules.md)。
 
 - 管理 Pi CLI 或 Pi Desktop（包括状态、个人方案和 `$pi-reset`）时，先读 [Pi 交接规则](modules/pi-manager/AGENTS.md)，以 `agent_type="pi-manager"` 和 `fork_turns="none"` 委派。只重置桌面偏好不能运行 CLI 重置，清空前告知两端共用数据的影响。
-- 管理本机 Codex CLI 或桌面版内置 Codex、保存比较恢复个人配置或使用 `$codex-sync` 时，先读 [Codex 交接规则](modules/codex-manager/AGENTS.md)，以 `agent_type="codex-manager"` 和 `fork_turns="none"` 委派。「同步 Codex 配置」默认由管理角色准备私人仓库副本，仅主会话可复核后发布和读回。「帮我恢复 Codex 个人配置」缺来源时只问来源，按模块流程由主会话验收真实派工。普通 Git 操作不触发个人同步。
+- 管理本机 Codex CLI 或桌面版内置 Codex、保存比较恢复个人配置或使用 `$codex-sync` 时，先读 [Codex 交接规则](modules/codex-manager/AGENTS.md)，以 `agent_type="codex-manager"` 和 `fork_turns="none"` 委派。「同步 Codex 配置」默认由管理角色准备私人仓库副本，仅主会话可复核后发布和读回。「帮我恢复 Codex 个人配置」缺来源时只问来源。按模块规则选择可移植或 Linux 完整模式，后者由主会话验收真实派工。普通 Git 操作不触发个人同步。
 - 主会话只交接必要事实和授权，不传凭证、会话正文或整份配置。仅一名写入者。已是对应角色直接处理。用户明确不分派或角色不可用时，主会话说明并按模块内同一流程办理。只开发管理工具、讨论方案不触发本机配置。
 - 本仓库的系统 Skill 维护在 `skills/`，继续使用项目内相对软链。模块管理逻辑和配套 Skill 正文仅在模块内维护，父仓的 `.codex/agents/`、`.agents/skills/`、`.claude/skills/` 中保留普通文件入口，按模块的 `host/` 模板核对。不要安装到用户级目录。模块中的路径以该模块为根，Ubuntu 专用 `swkit`、安装器和 `configs/codex-routing/` 仍在父仓根使用。
 - 全局配置仅在用户明确授权的目标机上执行，通用 bootstrap 不自动启用个人偏好。分开验证配置、客户端加载、MCP 真实调用、模型响应和终端交互，不能用语法解析代替功能验收。

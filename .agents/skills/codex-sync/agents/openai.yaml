@@ -1,4 +1,4 @@
 interface:
   display_name: "同步 Codex 个人配置"
-  short_description: "默认把本机 Codex 配置完整保存到 GitHub 私人仓库，也可比较或换机恢复"
-  default_prompt: "使用 $codex-sync 将本机 Codex 个人配置完整同步到我的 GitHub 私人仓库，排除凭据和会话，并核对远端结果。"
+  short_description: "按系统把本机 Codex 配置保存到 GitHub 私人仓库，也可比较或换机恢复"
+  default_prompt: "使用 $codex-sync 将本机 Codex 个人配置按当前平台同步到我的 GitHub 私人仓库，排除凭据和会话，并核对远端结果。"
