@@ -190,27 +190,18 @@ Ubuntu 继续使用 `./swkit antigravity plan`。三平台都能从父仓运行 
 
 在这个仓库新开 Codex 会话，直接说「检查这台机器上的 Codex 版本和配置来源」或「看看为什么桌面版与终端里的默认模型不同」。项目 Agent [`codex-manager`](modules/codex-manager/docs/codex-manager.md) 负责独立 Codex CLI 和 ChatGPT 桌面版内置 Codex 的安装、升级、配置与排障。只检查时不会安装或更新程序。
 
-### 将本机 Codex 配置同步到私人仓库
+### 备份与换机恢复个人配置
 
-> 同步 Codex 配置。
+说「同步 Codex 配置」或调用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)，默认把本机支持的配置加密备份到本人 GitHub 私人仓库。「帮我恢复 Codex 个人配置」默认从新版备份恢复数据。三种 Agent 都需要时使用[父仓统一入口](docs/manager-modules.md)，单个 Agent 在对应模块根运行 `python3 -IB github_recovery.py`。
 
-也可以直接使用 [`$codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md)。可将偏好、全局指令、自定义 Agent 和 Skill、插件清单与派工规则保存到本人 GitHub 私人仓库。新派工工具由子模块提供。管理 Agent 在临时目录核对快照，主会话复核后提交、推送并读回。内容一致时不创建新提交。
+先核对实际客户端目录、两个 GitHub App、配置库与分片库。按[接入说明](modules/codex-manager/docs/github-recovery.md)在旧机首次建档和登记签名。以下命令只预览，确认后按授权加 `--apply`。恢复后如需继续备份，同次加 `--enable-backup`。PowerShell 可用 `py -3`。
 
-优先使用指定仓库，未指定时识别本项目同级目录中唯一配套的私人副本。无法确定时只需给出 GitHub 仓库地址或 `OWNER/NAME`。不会把凭据、会话、账号同步的 Skill 正文或插件缓存传到仓库。只想核对时说「只预览，不推送」。[保存范围和验证方法](modules/codex-manager/docs/codex-manager.md#完整保存到私人仓库)
+```sh
+python3 -IB scripts/manager-recovery.py backup
+python3 -IB scripts/manager-recovery.py restore
+```
 
-Linux、macOS 和原生 Windows 使用同一套[插件安装和 Gemini 派工工具](modules/codex-manager/configs/codex-routing/README.md)。Codex 派工默认使用本机已登录的 Google 账号，保持普通 `agy` 的自定义 API 配置。无法确认 Google 登录时停止派工。只预览安装可在父仓运行 `python3 -IB modules/codex-manager/configs/codex-manager/setup_dispatch.py plan`。Windows PowerShell 使用 `py -3` 代替 `python3`。
-
-跨系统时请按[可移植保存与恢复](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)选择范围。单用 `--portable` 只恢复数据，预览和应用都加 `--with-dispatch` 才从本模块安装 Antigravity 和派工工具。其他插件需单独核对市场和版本。
-
-### 换机恢复 Codex 个人配置
-
-以下为旧版 Linux v1 完整快照的用法。确认当前检出已初始化 `modules/codex-manager`，在受信任的父仓库里新开 Codex 会话。
-
-> 帮我恢复 Codex 个人配置。
-
-接着告诉它使用哪个 GitHub 私人仓库，给出仓库地址或 `OWNER/NAME` 即可。也可一次说完。不需要手动克隆个人配置仓库、输入命令或单独指定 Gemini。需要的是[完整快照格式](modules/codex-manager/docs/codex-manager.md#从-github-完整恢复)，不要发送令牌。
-
-`codex-manager` 按 [`codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) 核对来源、预览并备份，恢复个人偏好、同名指令、Agent、Skill 和 Gemini 派工工具，启用 Antigravity MCP。主会话再发起一次使用 Gemini 额度的合成任务并检查文件结果。仅想看差异时说「只预览，不恢复」。账号登录和项目授权留在新电脑上完成。
+不会自动安装客户端、插件或复制登录材料。签名登记失败会单独报告。需要旧版可移植目录或 Linux v1 时，明确说明旧格式，按[兼容流程](modules/codex-manager/skills/codex-sync/SKILL.md#跨系统保存与恢复)核对原口令和来源。Gemini 派工和插件按[安装与验证](modules/codex-manager/configs/codex-routing/README.md)另行处理。
 
 ### 只同步本仓库的偏好
 
@@ -228,7 +219,7 @@ Linux、macOS 和原生 Windows 使用同一套[插件安装和 Gemini 派工工
 
 | Skill | 用途 | 使用入口 |
 | --- | --- | --- |
-| [`codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) | 默认完整保存到 GitHub 私人仓库，也能从指定仓库恢复或按字段同步 | 「同步 Codex 配置」、`$codex-sync` 或「帮我恢复 Codex 个人配置」 |
+| [`codex-sync`](modules/codex-manager/skills/codex-sync/SKILL.md) | 默认加密备份到 GitHub 私人仓库，也能换机恢复或按字段同步 | 「同步 Codex 配置」、`$codex-sync` 或「帮我恢复 Codex 个人配置」 |
 | [`codex-research-setup`](modules/codex-manager/skills/codex-research-setup/SKILL.md) | 配置 Exa、Context7，并把完整查证规则写入全局指令 | 仓库会话中调用 `$codex-research-setup`，执行 `swkit codex-research` 配置流程 |
 | [`codex-response-setup`](modules/codex-manager/skills/codex-response-setup/SKILL.md) | 恢复回复标准与推理事件显示偏好，提供预览、备份和恢复步骤 | 仓库会话中调用 `$codex-response-setup`，执行 `swkit codex-response` 配置流程 |
 | [`codex-terminal-setup`](modules/codex-manager/skills/codex-terminal-setup/SKILL.md) | 配置与排查 Codex CLI / Agent Views 的滚动历史和 tmux vi 复制模式 | 仓库会话中调用 `$codex-terminal-setup`；当前提供操作流程 |

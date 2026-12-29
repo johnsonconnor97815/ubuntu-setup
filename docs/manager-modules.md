@@ -12,7 +12,7 @@ Ubuntu 检查、安装、更新评审、RIME、Zsh 和依赖 Ubuntu 脚本的 Cl
 
 ## 用 GitHub 设备授权恢复三个模块
 
-[统一入口](../scripts/manager-recovery.py)对三个模块共用一次 GitHub 设备授权，依次处理，各自报告结果。单独部署时从对应模块根运行 `python3 -IB github_recovery.py`。请先读[首次接入和权限配置](../modules/codex-manager/docs/github-recovery.md)。私有模块已随附两个 GitHub App 的公开 Client ID。换用其他账号时须注册自己的 App 并更换标识。旧快照不能自动变成新格式。须先在原电脑明确授权并成功建立新备份，才能在另一台电脑恢复。
+[统一入口](../scripts/manager-recovery.py)对三个模块共用一次 GitHub 设备授权，先核对全部三个模块再执行。缺少任一模块时按[首次检出](#首次检出和更新)核对来源与权限，保护已有编辑后只初始化缺失的模块。单独部署时从对应模块根运行 `python3 -IB github_recovery.py`。请先读[首次接入和权限配置](../modules/codex-manager/docs/github-recovery.md)。私有模块已随附两个 GitHub App 的公开 Client ID。换用其他账号时须注册自己的 App 并更换标识。旧快照不能自动变成新格式。须先在原电脑明确授权并成功建立新备份，才能在另一台电脑恢复。
 
 ```sh
 # 原电脑，仅检查初始化条件
@@ -25,11 +25,13 @@ python3 -IB scripts/manager-recovery.py backup --apply
 python3 -IB scripts/manager-recovery.py restore --apply
 ```
 
-三份受支持的配置和静态密钥各自加密。程序不登录第三方客户端、不安装软件，也不搬运 OAuth 登录缓存。新机需要继续备份时，恢复命令加 `--enable-backup`。每个模块单独校验和写入，部分失败时请按输出区分成功项和未完成项。旧版 Gist、旧凭据和已有私库历史不会自动清理。
+三份受支持的配置和静态密钥各自加密。程序不登录第三方客户端、不安装软件，也不搬运 OAuth 登录缓存。新机需要继续备份时，恢复命令加 `--enable-backup`。不加 `--apply` 的建档和备份也读取并校验源。没有可用内容、签名不符或未初始化会阻止发布。统一建档和备份先为全部模块生成待发布的数据，再逐仓复核和发布。各库的提交独立，网络中断时检查 `published_managers` 和相应仓库的 `current.json`。发布结果不明时先查远端，避免重复初始化。
+
+恢复先核对全部备份、地址绑定、目录和目标状态，再按同批预览重查和写入。失败时尝试逆序回滚已写入配置，保留运行记录和已有文件备份。退出码 1 时检查 `stage`、`rollback` 与 `journal`。退出码 2 表示配置阶段已经完成，逐项查看 `backup_enrolled`，修复钥匙串后重新登记。目录规则、回滚失败和中断处理见[共用说明](../modules/codex-manager/docs/github-recovery.md#恢复范围与失败处理)。旧版 Gist、旧凭据和已有私库历史不会自动清理。
 
 ### 维护与验收
 
-公共实现以 Codex 模块根的 `github_recovery.py`、`recovery_core.py`、`recovery_setup.py`、`recovery_writer.py`、`recovery_github.py` 为源。独立发行的另外两个模块附同版本文件，统一入口启动前检查一致性。每个模块的 `recovery_adapter.py` 单独保护自己的配置范围。
+公共实现以 Codex 模块根的 `github_recovery.py`、`recovery_core.py`、`recovery_setup.py`、`recovery_writer.py`、`recovery_transaction.py`、`recovery_github.py` 为源。独立发行的另外两个模块附同版本文件，统一入口启动前检查一致性。每个模块的 `recovery_adapter.py` 单独保护自己的配置范围。
 
 [隔离验收脚本](../scripts/check-manager-recovery.py)只用合成样本和临时用户目录。真实联网验收前须授权使用本人私有的 `agent-recovery-check` 与 `agent-key-vault`，并核对两个专用 App 的仓库权限。首次 `seed` 只创建验收目录下的新对象，已有版本保留。另起进程的 `readback` 仅证明当前 gh 登录能读回并恢复。
 
@@ -48,6 +50,12 @@ python3 -IB scripts/check-manager-recovery.py device
 在 Ubuntu、Python 3.12.3、cryptography 41.0.7 上完成了以上合成样本验收。两个私有 GitHub App 都使用设备授权，关闭 Webhook。恢复 App 对五个选定库只有 Contents 和 Metadata 读取权限。它可以恢复三个样本，向验收库写测试标记时 GitHub 返回 403，复查没有该文件。备份 App 仅对四个选定库具有 Contents 读写和 Metadata 读取权限。它访问密钥库及三个已知存在的验收分片均收到 404，向验收库发布三个新版本并读回成功。
 
 随后在另一进程中使用 Bubblewrap 隐藏宿主用户目录，只读挂载源码，使用空白临时用户目录。一次 GitHub 设备授权后，三个恢复版本的完整摘要分别与刚发布的版本相同。Codex 的服务商和 MCP 静态密钥、Pi 的模型和静态密钥、Antigravity 的偏好和静态密钥均与样本匹配。未输入 API 密钥或解密口令，未恢复会话缓存。该测试使用内存中的合成备份签名，未测试系统钥匙串持久登记、其他物理电脑、真实配置迁移或模型服务调用。专用 App 的权限限制不改变账号所有者及其他已授权凭据的权限。
+
+### 离线跨系统验收
+
+先在三个独立模块分别运行 `python3 -IB -X utf8 .github/recovery_matrix.py produce 输出目录`，该目录只用于合成数据。三份同平台产物集中后，在父仓根运行 `python3 -IB -X utf8 modules/codex-manager/.github/recovery_matrix.py local 输出目录`。收齐三平台九份原始 JSON 后，把 `local` 改为 `combined`。测试使用真实加密、适配器和文件写入，设备登录、远端存储与签名缓存使用离线替身。测试需在没有相应桌面进程的隔离环境执行，不要终止用户进程。
+
+每个私库工作流从 Linux、macOS、Windows 分别生成两种目录布局的合成备份，下载本次运行的产物执行另外两个来源的恢复。每个私库仅在自己的运行器部署本模块和公共代码，其余两模块是标记清楚的替身。父仓 `combined` 则加载三个真实适配器。父仓入口的测试副本位于模块 `.github/manager-recovery.py`，由父仓测试按字节检查。
 
 ## 首次检出和更新
 

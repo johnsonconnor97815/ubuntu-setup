@@ -10,12 +10,46 @@ ROOT = Path(__file__).resolve().parents[1]
 MANAGERS = ["antigravity-manager", "codex-manager", "pi-manager"]
 
 
-@unittest.skipUnless(all((ROOT / "modules" / name / "recovery_adapter.py").is_file() for name in MANAGERS),
-                     "all three v2 managers required")
+class MissingManagers(unittest.TestCase):
+    def test_incomplete_checkout_gives_scoped_instructions_without_import(self):
+        import tempfile
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "scripts/manager-recovery.py"
+            script.parent.mkdir()
+            shutil.copyfile(ROOT / "scripts/manager-recovery.py", script)
+            for command in (["--help"], ["restore", "--apply"]):
+                run = subprocess.run([sys.executable, "-IB", str(script), *command],
+                                     capture_output=True, text=True)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn("git submodule update --init --", run.stderr)
+                self.assertNotIn("Traceback", run.stderr)
+            # A checkout with no private modules must not produce an all-skipped green run.
+            test = Path(tmp) / "tests/test_manager_recovery.py"
+            test.parent.mkdir()
+            shutil.copyfile(__file__, test)
+            run = subprocess.run(
+                [sys.executable, "-IB", "-m", "unittest", "discover", "-s", str(test.parent),
+                 "-p", test.name, "-k", "ManagerRecovery"],
+                cwd=test.parent, capture_output=True, text=True,
+            )
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("git submodule update --init --", run.stderr)
+
+
 class ManagerRecovery(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not all((ROOT / "modules" / name / "recovery_adapter.py").is_file() for name in MANAGERS):
+            raise AssertionError("完整恢复验收需要 git submodule update --init -- " +
+                                 " ".join("modules/" + name for name in MANAGERS))
+
     def test_common_bundle_is_identical(self):
-        for rel in ["github_recovery.py", "recovery_core.py", "recovery_github.py", "recovery_setup.py",
-                    "recovery_writer.py", "recovery_apps.json", "tests/test_recovery_core.py", "tests/test_recovery_github.py",
+        for name in MANAGERS:
+            self.assertEqual((ROOT / "scripts/manager-recovery.py").read_bytes(),
+                             (ROOT / "modules" / name / ".github/manager-recovery.py").read_bytes())
+        for rel in [".github/recovery_matrix.py", "github_recovery.py", "recovery_core.py", "recovery_github.py", "recovery_setup.py",
+                    "recovery_transaction.py", "recovery_writer.py", "recovery_apps.json", "tests/test_recovery_core.py", "tests/test_recovery_github.py",
                     "docs/github-recovery.md"]:
             with self.subTest(rel=rel):
                 self.assertEqual(len({(ROOT / "modules" / name / rel).read_bytes() for name in MANAGERS}), 1)
@@ -34,7 +68,7 @@ class ManagerRecovery(unittest.TestCase):
         try:
             import cryptography
         except ImportError:
-            self.skipTest("optional cryptography library not installed")
+            self.fail("完整恢复验收需要 cryptography，请按 docs/manager-modules.md 准备测试环境")
         program = """
 import contextlib, io, runpy, sys
 from unittest.mock import Mock, patch
@@ -97,6 +131,20 @@ def call(action, *flags):
     assert len(stream.getvalue().splitlines()) == 3 and probe['TOKEN'] not in stream.getvalue()
 with probe['fresh_home']() as old:
     probe['seed'](old)
+    last = old / probe['AGY']
+    data = last.read_bytes()
+    last.unlink()
+    for flags in ([], ['--apply']):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(sys, 'argv', ['script', 'setup', '--bootstrap-gh', *flags]), patch.object(
+            host['cli'], 'login', return_value=memory
+        ), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            assert host['main']() == 1
+        failure = json.loads(err.getvalue())
+        assert failure['manager'] == 'antigravity-manager'
+        assert failure['stage'] == 'preflight' and failure['published_managers'] == []
+        assert not memory.remote and not out.getvalue()
+    last.write_bytes(data)
     call('setup', '--bootstrap-gh')
     assert len(memory.remote)==9
 assert not old.exists()
@@ -107,6 +155,16 @@ with probe['fresh_home']() as new:
     probe['verify'](new)
     call('restore')
     probe['verify'](new)
+with probe['fresh_home']() as independent:
+    for name in host['NAMES']:
+        with host['adapter_for'](name) as adapter:
+            main = runpy.run_path('modules/' + name + '/github_recovery.py')['main']
+            out = io.StringIO()
+            with patch.dict(main.__globals__, login=lambda args: memory), contextlib.redirect_stdout(out):
+                assert main(['restore', '--apply']) == 0
+            result = json.loads(out.getvalue())
+            assert result['manager'] == name and result['applied'] is True
+    probe['verify'](independent)
 """
         run = subprocess.run([sys.executable, "-IB", "-c", program], cwd=ROOT,
                              env={"PATH": os.environ["PATH"], "LANG": "C.UTF-8"},

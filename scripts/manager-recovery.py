@@ -4,24 +4,36 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import importlib
-import json
 from pathlib import Path
 import sys
 
 MODULES = Path(__file__).resolve().parents[1] / "modules"
 NAMES = ("codex-manager", "pi-manager", "antigravity-manager")
-COMMON = ("github_recovery.py", "recovery_setup.py", "recovery_writer.py", "recovery_core.py", "recovery_github.py")
-sys.path.insert(0, str(MODULES / NAMES[0]))
-import github_recovery as cli
+COMMON = ("github_recovery.py", "recovery_setup.py", "recovery_writer.py", "recovery_core.py",
+          "recovery_github.py", "recovery_transaction.py", "recovery_apps.json")
 
 
 def preflight():
+    missing = []
     for name in NAMES:
         root = MODULES / name
-        if (not (root / "recovery_adapter.py").is_file() or
-                any((root / src).read_bytes() != (MODULES / NAMES[0] / src).read_bytes()
-                    for src in COMMON)):
-            raise cli.RecoveryError("请先检出三个子模块并核对恢复程序版本。")
+        if root.is_symlink() or any(not (root / src).is_file() or (root / src).is_symlink()
+                                    for src in (*COMMON, "recovery_adapter.py")):
+            missing.append("modules/" + name)
+    if missing:
+        raise SystemExit("缺少完整模块。先核对 .gitmodules 中的来源和私库访问权限，再在父仓根运行 "
+                         "git submodule update --init -- " + " ".join(missing))
+    for src in COMMON:
+        if len({(MODULES / name / src).read_bytes() for name in NAMES}) != 1:
+            raise SystemExit("模块公共恢复文件不一致，请先核对本地改动和父仓锁定版本。" + src)
+
+
+try:
+    preflight()
+except OSError:
+    raise SystemExit("无法读取模块，请检查检出状态和文件权限。") from None
+sys.path.insert(0, str(MODULES / NAMES[0]))
+import github_recovery as cli
 
 
 @contextmanager
@@ -52,21 +64,7 @@ def main():
     try:
         preflight()
         store = cli.login(args)
-        failures = 0
-        for name in NAMES:
-            try:
-                with adapter_for(name) as adapter:
-                    result = cli.run(args, store, adapter)
-                    print(json.dumps(result, ensure_ascii=False), flush=True)
-                    if result.get("backup_enrolled") is False:
-                        failures += 1
-            except (cli.RecoveryError, cli.GitHubError) as exc:
-                print(f"{name} 未完成。{exc}", file=sys.stderr)
-                failures += 1
-            except Exception:
-                print(f"{name} 未完成。请复查本地设置、备份和安全存储。", file=sys.stderr)
-                failures += 1
-        return int(bool(failures))
+        return cli.batch(args, store, NAMES, adapter_for)
     except (cli.GitHubError, cli.RecoveryError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
