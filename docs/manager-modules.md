@@ -73,12 +73,12 @@ python3 -B -m unittest discover -s tests -p test_manager_modules.py -v
 
 ## 其他父项目
 
-在 macOS 或 Windows 项目中可只添加一个模块。Antigravity 使用 main，Codex 和 Pi 使用各自的 `codex/native-platforms` 分支。首次接入按下例选择分支，之后由父仓提交锁定具体版本。以 Git 仓库根为工作目录，按需执行下列命令。
+在 macOS 或 Windows 项目中可只添加一个模块。三个模块首次接入时都使用默认分支 `main`，之后由父仓提交锁定具体版本。以 Git 仓库根为工作目录，按需执行下列命令。
 
 ```sh
 git submodule add https://github.com/johnsonconnor97815/antigravity-manager.git modules/antigravity-manager
-git submodule add -b codex/native-platforms https://github.com/johnsonconnor97815/codex-manager.git modules/codex-manager
-git submodule add -b codex/native-platforms https://github.com/johnsonconnor97815/pi-manager.git modules/pi-manager
+git submodule add https://github.com/johnsonconnor97815/codex-manager.git modules/codex-manager
+git submodule add https://github.com/johnsonconnor97815/pi-manager.git modules/pi-manager
 ```
 
 1. 将选中模块的 `host/` 中的普通文件按相对路径合入父仓，包含隐藏目录 `.codex/agents/`、`.agents/skills/` 和 `.claude/skills/`。若有同名入口，先核对差异，不覆盖已有定制。仅添加 Git 子模块不会在父项目根自动注册这些入口。
