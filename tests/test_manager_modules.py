@@ -16,6 +16,7 @@ MANAGERS = {
     "codex-manager": ("codex-sync", "codex-research-setup", "codex-response-setup",
                       "codex-terminal-setup", "agent-evidence-setup"),
     "pi-manager": ("pi-reset",),
+    "local-llm-manager": ("local-llm-setup", "local-llm-reset"),
 }
 
 
@@ -32,7 +33,10 @@ class ManagerModules(unittest.TestCase):
             self.assertFalse(role.is_symlink())
             self.assertIn(f"modules/{name}/.codex/agents/{name}.toml", role.read_text())
             for skill in skills:
-                hosts = (".agents", ".claude") if skill in {"pi-reset", "agent-evidence-setup", "antigravity-setup"} else (".agents",)
+                hosts = (".agents", ".claude") if skill in {
+                    "pi-reset", "agent-evidence-setup", "antigravity-setup",
+                    "local-llm-setup", "local-llm-reset",
+                } else (".agents",)
                 for host in hosts:
                     path = ROOT / host / "skills" / skill / "SKILL.md"
                     self.assertFalse(path.is_symlink() or path.parent.is_symlink())

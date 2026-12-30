@@ -1,0 +1,4 @@
+interface:
+  display_name: "本地大模型清理与重置"
+  short_description: "按 config / cache / all 作用域预览并安全清理本地大模型配置与权重缓存"
+  default_prompt: "使用 $local-llm-reset 只读预览本机本地大模型配置与权重缓存占用，不执行删除。"

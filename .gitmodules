@@ -7,3 +7,6 @@
 [submodule "modules/antigravity-manager"]
 	path = modules/antigravity-manager
 	url = https://github.com/johnsonconnor97815/antigravity-manager.git
+[submodule "modules/local-llm-manager"]
+	path = modules/local-llm-manager
+	url = https://github.com/johnsonconnor97815/local-llm-manager.git

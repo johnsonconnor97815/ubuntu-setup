@@ -140,19 +140,29 @@ LLM 会先用 `swkit list` / `swkit search` 发现脚本、给出要跑哪条命
 
 > **关于 sudo 密码**:LLM 通过自己的 shell 执行 sudo,该环境**没有交互终端,无法输入密码**。所以 `bootstrap.sh`(此刻你有终端)在 TUI 的「设置」页提供一个**开关**让你开启免密 sudo;开启就让你输一次密码、写入 `/etc/sudoers.d/ubuntu-setup-llm`,使 LLM 之后免密装软件、全自动;同一开关也能随时关闭(删除该文件)。脚本里的 `sudo_run` 会先 `sudo -n true` 探测(按退出码,不看文案),通过就直接装,否则**打印出那条要你手动执行的命令并停下**,把特权交还你——**绝不经手、回显、管道或存储你的密码,绝不自行写 NOPASSWD**。这是你在 UI 里显式授予、可见可撤的边界。
 
-本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup`、`antigravity-setup` 和 `pi-reset`。Ubuntu 专用入口是指向 [`skills/`](skills/) 的相对软链。三个管理模块的入口是普通文件，使用前需[初始化相应子模块](#接入管理-agent)。
+本仓库的 Skill 只在项目内提供。Codex 和 Pi 可通过 [`.agents/skills/`](.agents/skills/) 读取项目入口。Claude Code 通过 [`.claude/skills/`](.claude/skills/) 读取 `ubuntu-inspect`、`ubuntu-install`、`claude-extensions`、`zsh-setup`、`ubuntu-update-review`、`agent-evidence-setup`、`antigravity-setup`、`pi-reset`、`local-llm-setup` 和 `local-llm-reset`。Ubuntu 专用入口是指向 [`skills/`](skills/) 的相对软链。管理模块的入口是普通文件，使用前需[初始化相应子模块](#接入管理-agent)。
 
 旧版可能在 `~/.claude/skills/`、`~/.agents/skills/` 或 `~/.codex/prompts/` 留下副本。更新仓库不会改动这些目录。迁移时先比对同名文件与项目源文件，保留个人修改，备份后再把已确认的旧副本移出用户级目录。分别从项目内和项目外新开会话，检查这些入口是否只在项目内出现。
 
 ## 接入管理 Agent
 
-`antigravity-manager`、`codex-manager` 和 `pi-manager` 是三个独立的私有 Git 子模块。有读取权限的用户在本仓库根执行下面的命令，可以只指定需要的一个路径。然后在父仓库根新开 Codex 会话，直接使用对应 Agent 和 Skill。普通 Ubuntu 功能不要求下载这些仓库。
+`antigravity-manager`、`codex-manager`、`pi-manager` 和 `local-llm-manager` 是独立的私有 Git 子模块。有读取权限的用户在本仓库根执行下面的命令，可以只指定需要的一个路径。然后在父仓库根新开 Codex 会话，直接使用对应 Agent 和 Skill。普通 Ubuntu 功能不要求下载这些仓库。
 
 ```sh
-git submodule update --init -- modules/antigravity-manager modules/codex-manager modules/pi-manager
+git submodule update --init -- modules/antigravity-manager modules/codex-manager modules/pi-manager modules/local-llm-manager
 ```
 
-[接入与验证指南](docs/manager-modules.md)说明新机器、其他系统项目、单独升级和回退步骤。macOS 和原生 Windows 可复用三个模块的 Python 入口，具体命令见[三平台的使用范围](docs/manager-modules.md#三平台的使用范围)。
+[接入与验证指南](docs/manager-modules.md)说明 Antigravity、Codex 和 Pi 的安装、升级和恢复流程。本地大模型模块单独管理，不参与这三个模块的统一备份与恢复。
+
+## 在 Codex 中管理本地大模型
+
+[`local-llm-manager`](modules/local-llm-manager/README.md) 提供 `$local-llm-setup` 和 `$local-llm-reset`。在父仓根目录运行以下命令，分别查看已安装的程序和默认端口、查询本机 llama.cpp 服务的模型清单、运行模块测试。查询模型清单需要服务已启动。这些命令不会下载模型或启动推理服务。
+
+```sh
+python3 -IB modules/local-llm-manager/manage.py status
+python3 -IB modules/local-llm-manager/manage.py health --runtime llama-cpp
+python3 -IB -X utf8 -m unittest discover -s modules/local-llm-manager/tests -v
+```
 
 ## 在 Codex 中管理 Antigravity
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "本地大模型搭建与管理"
+  short_description: "探测硬件容量并结合联网搜索动态选型、部署、测速与对接本地大模型"
+  default_prompt: "使用 $local-llm-setup 只读探测本机硬件容量边界，并结合联网检索最新开源模型生态给出选型方案。"
